@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="6a206bbb9c">
+<meta name="ark-ver" content="c1d93d15df">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -964,6 +964,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   #wo-detail .wo-ptbl tr.wo-tr td.tdel{grid-column:3;display:flex;align-items:flex-end;justify-content:flex-end;gap:4px;}
   #wo-detail .wo-ptbl tr.wo-tr input,#wo-detail .wo-ptbl tr.wo-tr select{width:100%;min-width:0;box-sizing:border-box;}
 }
+.wo-work1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}   /* 11/30：作業箇所がある車でもI列（内容）を1行で出す */
 </style>
 <style>html{touch-action:pan-x pan-y;}button,.btn,.selbtn,.tab-btn,.sw{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}</style>
 <script>
@@ -2404,7 +2405,7 @@ function woCloudStart(){
       if(first&&_ydIsDefault(v.spaces)){ const bk=!_ydIsDefault(YARD.spaces)&&YARD.spaces.length?{spaces:YARD.spaces,at:YARD.updated||new Date().toISOString()}:_ydBakGet();
         if(bk){ _lsSet('wo-yard-bak',JSON.stringify(bk)); if(!WOC._askBak){ WOC._askBak=true; setTimeout(()=>ydRestoreBak(true),1200); } } }
       else if(!_ydIsDefault(v.spaces)) setTimeout(_ydBakSave,0);
-      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
+      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],coatMig:v.coatMig||'',updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
     else if(first){ _ydCloudPut(); }
     try{ _woXferBadge(); if(document.getElementById('wo-xf-ov')) woXferRender(); }catch(e){}
     WOC._forceR=true; _woRenderSoon();   // 押している最中は待ってから描く
@@ -2848,7 +2849,7 @@ function _woNew(){
   const steps={}; WO_STEPS.forEach(s=>{ steps[s.k]={need:s.k!=='seibi'&&s.k!=='shaken',who:'',date:'',done:false,at:'',doneDate:''}; });
   const now=new Date().toISOString();
   return {id:_woId(),createdAt:now,updatedAt:now,plate:'',car:'',color:'',chassis:'',paintType:'',staff:'',pay:'',photoTaken:null,loanerUse:null,loanerCar:'',loanerFrom:'',loanerTo:'',loanerBook:'',
-    inDate:_woToday(),inChecked:false,dueDate:'',tasks:[],steps,parts:[],suppliers:[],supplierOther:'',outsrc:[],outsrcOther:'',outsrcNote:'',glassVendor:'',glassOther:'',coating:false,coatType:'',caution:'',slot:'',archived:false};
+    inDate:_woToday(),inChecked:false,dueDate:'',tasks:[],steps,parts:[],suppliers:[],supplierOther:'',outsrc:[],outsrcOther:'',outsrcNote:'',glassVendor:'',glassOther:'',coating:null,coatType:'',caution:'',slot:'',archived:false};
 }
 function _woCheckReady(){
   if(SEC.ok&&!SEC.key){ toast('ロックを解除してから操作してください'); return false; }
@@ -3319,7 +3320,18 @@ function woSupplier(v){ const j=_woCurJob(); if(!j) return; const a=j.suppliers|
 function _woSupplierNames(j){ return (j.suppliers||[]).map(x=>x==='その他'?(j.supplierOther||'その他'):x).join('、'); }
 function woOutsrc(v){ const j=_woCurJob(); if(!j) return; const a=j.outsrc||[]; j.outsrc=a.includes(v)?[]:[v]; j.outsrcHand=true; delete j.outsrcAuto; woTouch(j,true); woRenderDetail(); woRenderList(); }   // 手で選んだ・外した → 表の色からの自動選択（11/20）はもうしない
 function woGlass(v){ const j=_woCurJob(); if(!j) return; j.glassVendor=j.glassVendor===v?'':v; woTouch(j,true); woRenderDetail(); woRenderList(); }
-function woCoat(v){ const j=_woCurJob(); if(!j) return; j.coating=!!v; woTouch(j,true); woRenderDetail(); woRenderList(); }
+// 11/30：コーティングは最初は「未選択」。なし／ありを押したら coatSet（押したことの印）を付ける。同じボタンをもう一度押すと未選択に戻す
+function _woCoatNo(j){ return j.coating===false&&j.coatSet===true; }
+// 11/30：前からある車の移し替え（チームで1回だけ）：作業中・完成待ち・納車済の車で「なし」になっているものは「なし」を押した扱い（coatSet）にする。
+//  入庫前・作業前の車は触らない（未選択に見える）
+function _woCoatMig(){
+  if(!WOC.first.jobs||!WOC.first.yard||!_woCloudOk()||(SEC.ok&&!SEC.key)) return false;
+  if(YARD.coatMig==='1130') return true;
+  let n=0; for(const j of JOBS){ if(j.deleted||j.coating!==false||j.coatSet===true) continue; if(j.archived||woInWork(j)){ j.coatSet=true; woTouch(j,true); n++; } }
+  YARD.coatMig='1130'; _ydChanged(); if(n) console.log('コーティングの移し替え',n); return true;
+}
+{ let k=0; const t=setInterval(()=>{ let ok=false; try{ ok=_woCoatMig(); }catch(e){ console.warn('コーティングの移し替え',e); } if(ok||++k>120) clearInterval(t); },5000); }
+function woCoat(v){ const j=_woCurJob(); if(!j) return; v=!!v; if((v&&j.coating===true)||(!v&&_woCoatNo(j))){ j.coating=null; delete j.coatSet; } else { j.coating=v; j.coatSet=true; } woTouch(j,true); woRenderDetail(); woRenderList(); }
 function _woGlassName(j){ return j.glassVendor==='その他'?(j.glassOther?j.glassOther:'その他'):(j.glassVendor||''); }
 // 選択ボタン（同じものをもう一度押すと解除）
 // ── 重複の確認：同じ車の作業指示がもう1つあるとき（手打ちと、入庫管理表から自動で作ったもの など）──
@@ -4533,7 +4545,7 @@ function _woRenderList(){
       <div class="rt"><span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)}${!j.archived&&woColor(j)===WO_SHAKEN_COLOR?';color:#fff':''}">${esc(woLabel(j))}${n&&n.who?' · '+esc(n.who):''}</span></div>
       ${j.inChecked===false&&!j.archived&&!j.partsOnly?`<button type="button" class="wo-cin${j.inDate&&j.inDate<=_woToday()?' now':''}" onclick="woCardCheckIn(event,'${j.id}')">🚗 車が着いたら <b>入庫済にする</b></button>`:''}${_mQkHtml(j)}
       ${j.partsOnly?`<div class="sub ln">📍 部品単品</div>`:j.outWork?`<div class="sub ln">📍 外注作業${j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''}</div>`:j.slot&&_woSlotName(j.slot)?`<div class="sub ln">📍 ${esc(_woSlotFull(j))}</div>`:''}
-      ${_woAjaOn(j)&&!j.archived&&(!j.aja.date||j.aja.date>=_woToday())?`<div class="sub ln">🤝 AJ立会い ${esc(woAjaText(j,true))}</div>`:''}${woSeibiText_(j)?`<div class="sub ln">${esc(woSeibiText_(j))}</div>`:''}${woShakenText(j)?`<div class="sub ln">${esc(woShakenText(j))}</div>`:''}${_woWork(j)&&!(j.tasks||[]).length?`<div class="sub ln">📋 ${esc(_woWork(j))}</div>`:''}${_woLoanerLine(j)}${j.archived&&j.autoDelivered==='sheet'?'<div class="sub ln">📋 入庫管理表から消えたため自動で納車済</div>':''}${!j.archived&&j.sheetPlateDiff!=null?`<div class="sub ln" style="color:#ffb020">⚠ 入庫管理表の番号は「${esc(j.sheetPlateDiff||'空欄')}」です。どちらかを直してください</div>`:''}
+      ${_woAjaOn(j)&&!j.archived&&(!j.aja.date||j.aja.date>=_woToday())?`<div class="sub ln">🤝 AJ立会い ${esc(woAjaText(j,true))}</div>`:''}${woSeibiText_(j)?`<div class="sub ln">${esc(woSeibiText_(j))}</div>`:''}${woShakenText(j)?`<div class="sub ln">${esc(woShakenText(j))}</div>`:''}${_woWork(j)?`<div class="sub ln wo-work1" title="${esc(_woWork(j))}">📋 ${esc(_woWork(j))}</div>`:''}${_woLoanerLine(j)}${j.archived&&j.autoDelivered==='sheet'?'<div class="sub ln">📋 入庫管理表から消えたため自動で納車済</div>':''}${!j.archived&&j.sheetPlateDiff!=null?`<div class="sub ln" style="color:#ffb020">⚠ 入庫管理表の番号は「${esc(j.sheetPlateDiff||'空欄')}」です。どちらかを直してください</div>`:''}
     </div>`;
   }
   if(WOC._oldBtn) list.insertAdjacentHTML('beforeend',`<button type="button" class="btn" style="width:100%;margin-top:8px" onclick="woLoadOld()">📂 ${WO_ARCH_DAYS}日より前の納車済も読む</button>`);
@@ -4673,7 +4685,7 @@ function _woRenderDetail(box){
       ${j.glassVendor==='その他'?`<input style="margin-top:8px;width:100%;max-width:100%;box-sizing:border-box" value="${v('glassOther')}" placeholder="ガラス業者名" oninput="woSet('glassOther',this.value)">`:''}
     </div>
     <div class="field span2"><label>コーティング</label>
-      <div class="check-group"><button type="button" class="selbtn${!j.coating?' on':''}" onclick="woCoat(false)">なし</button><button type="button" class="selbtn${j.coating?' on':''}" onclick="woCoat(true)">あり</button></div>
+      <div class="check-group"><button type="button" class="selbtn${_woCoatNo(j)?' on':''}" onclick="woCoat(false)">なし</button><button type="button" class="selbtn${j.coating?' on':''}" onclick="woCoat(true)">あり</button></div>
       ${j.coating?`${_woCoatDir().length?`<div class="check-group wo-coat-g" style="margin-top:8px">${_woCoatDir().map((c,i)=>`<button type="button" class="selbtn${j.coatType===c?' on':''}" onclick="woCoatPick(${i})">${esc(c)}</button>`).join('')}</div>`:''}
       <textarea class="wo-coat-in" rows="${Math.min(4,Math.max(1,Math.ceil(String(j.coatType||'').length/14)))}" style="margin-top:8px;width:100%;max-width:100%;box-sizing:border-box;resize:none;overflow:hidden;line-height:1.4;field-sizing:content;min-height:44px" placeholder="${_woCoatDir().length?'一覧にない種類は入力（次から一覧に出ます）':'コーティングの種類（例：ガラス系 3年）。入れると次から選べます'}" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';woSet('coatType',this.value)" onchange="woCoatLearn(this.value)" onfocus="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${v('coatType')}</textarea>`:''}
     </div>
@@ -4870,7 +4882,7 @@ h2{font-size:12px;margin:10px 0 4px;padding-left:6px;border-left:4px solid #111;
 <table class="info">
 ${row('依頼元',(j.outsrc||[]).map(x=>`<span class="ty" style="background:${_woOutColor(x)}">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join(' ')+(j.outsrcNote?'　'+esc(j.outsrcNote):''))}${row('入庫日',esc(_woMD(j.inDate)))}${row('納車予定',`<span class="big">${esc(j.dueDate?j.dueDate.replace(/-/g,'/'):'未定')}</span>`)}${j.outDate?row('出庫予定日',esc(j.outDate.replace(/-/g,'/'))):''}
 ${row('カラー',esc([j.color,j.paintType].filter(Boolean).join('　')))}${row('車台番号',esc(j.chassis))}${j.typeNo||j.ruiNo?row('型式指定・類別',esc([j.typeNo||'—',j.ruiNo||'—'].join(' - '))):''}
-${_woSheetName(j)?row('お名前',esc(_woSheetName(j))):''}${woSeibiText_(j)?row('整備内容',esc(woSeibiText_(j))):''}${woShakenText(j)?row('点検・車検',esc(woShakenText(j))):''}${row('受付担当',esc(j.staff))}${_woAjaOn(j)?row('AJ立会い',esc(woAjaText(j))):''}${row('お支払い',esc(j.pay||''))}${row('作業前写真',_woPhState(j))}${_woNeedKyotei(j)?row('協定',j.kyotei||'未完'):''}${_woInsKinds(j).map(k=>{ const x=(j.ins||{})[k]||{}; return x.co||x.aj?row(esc(k),esc([x.co,x.dept,x.aj?'AJ '+x.aj:'',x.tel?'TEL '+x.tel:'',x.fax?'FAX '+x.fax:'',x.mail].filter(Boolean).join('　'))):''; }).join('')}${row('代車',j.loanerUse===true?esc('あり　'+[_lbLabel(j.loanerCar),(j.loanerFrom||j.loanerTo)?_woMD(j.loanerFrom)+'〜'+_woMD(j.loanerTo):''].filter(Boolean).join('　')):j.loanerUse===false?'なし':'')}${row('置き場所',j.partsOnly?'部品単品（車両なし）':j.outWork?'外注作業'+(j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''):esc(j._slotFull!=null?j._slotFull:_woSlotFull(j)))}${row('部品発注元',esc(_woSupplierNames(j)))}${row('ガラス業者',esc(_woGlassName(j)))}${row('コーティング',j.coating?'<b>あり</b>　'+esc(j.coatType||'（種類未記入）'):'なし')}
+${_woSheetName(j)?row('お名前',esc(_woSheetName(j))):''}${woSeibiText_(j)?row('整備内容',esc(woSeibiText_(j))):''}${woShakenText(j)?row('点検・車検',esc(woShakenText(j))):''}${row('受付担当',esc(j.staff))}${_woAjaOn(j)?row('AJ立会い',esc(woAjaText(j))):''}${row('お支払い',esc(j.pay||''))}${row('作業前写真',_woPhState(j))}${_woNeedKyotei(j)?row('協定',j.kyotei||'未完'):''}${_woInsKinds(j).map(k=>{ const x=(j.ins||{})[k]||{}; return x.co||x.aj?row(esc(k),esc([x.co,x.dept,x.aj?'AJ '+x.aj:'',x.tel?'TEL '+x.tel:'',x.fax?'FAX '+x.fax:'',x.mail].filter(Boolean).join('　'))):''; }).join('')}${row('代車',j.loanerUse===true?esc('あり　'+[_lbLabel(j.loanerCar),(j.loanerFrom||j.loanerTo)?_woMD(j.loanerFrom)+'〜'+_woMD(j.loanerTo):''].filter(Boolean).join('　')):j.loanerUse===false?'なし':'')}${row('置き場所',j.partsOnly?'部品単品（車両なし）':j.outWork?'外注作業'+(j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''):esc(j._slotFull!=null?j._slotFull:_woSlotFull(j)))}${row('部品発注元',esc(_woSupplierNames(j)))}${row('ガラス業者',esc(_woGlassName(j)))}${row('コーティング',j.coating?'<b>あり</b>　'+esc(j.coatType||'（種類未記入）'):_woCoatNo(j)?'なし':'（未選択）')}
 </table></div>
 <div>${map}${skel}<div class="lg">${WO_TASK_TYPES.map(k=>`<span style="background:${WO_TYPE_COLOR[k]}">${k}</span>`).join('')}</div></div></div>
 <h2>作業内容</h2>
