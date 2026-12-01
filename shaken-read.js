@@ -9970,7 +9970,7 @@ return { alignmentPattern: alignmentPattern, dimension: dimension };
 
 (function(){
 'use strict';
-const SR_VER='2026-11-27';
+const SR_VER='2026-12-02';
 const _st=document.createElement('style');
 _st.textContent=`
 .sr-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -10007,7 +10007,14 @@ function parseShakenQR(codes){
   //  K/02：車両番号/車台番号/型式指定・類別　K/22：車両番号/標板/車台番号/原動機型式　K/32：打刻位置/型式指定・類別/有効期間満了日/初度検査年月/型式
   //  K/51（使用者名）・K/61（住所）は読まない
   for(const t0 of texts){
-    const t=_z2h(t0); if(!/^K\/\d{2}\//.test(t)) continue;
+    const t=_z2h(t0);
+    // 12/2：記録事項の K02 は「/」で区切らない決まった幅（K02＋輸出16字＋車両番号12字＋車台番号20字＋型式指定・類別9字）
+    if(/^K02[^\/]/.test(t)){ const raw=String(t0); const body=_z2h(raw).slice(3); const pl=body.slice(16,28), ch=body.slice(28,48), tn=body.slice(48,57);
+      const c0=String(ch||'').replace(/\s+/g,'').toUpperCase(); if(!out.chassis&&/^[A-Z0-9]{2,10}-?\d{4,8}$/.test(c0)) out.chassis=c0;
+      const d=String(tn||'').replace(/\D/g,''); if(!out.typeNo&&d.length===9) out.typeNo=d.slice(0,5)+'-'+d.slice(5);
+      const z=pl.replace(/[・･]/g,'').replace(/\s+/g,' ').trim(), m=z.match(/([一-龠ぁ-んァ-ヶ]{1,4})\s*([0-9]{1,3})\s*([ぁ-んァ-ヶ])\s*([0-9]{1,4})/); if(!out.plate&&m) out.plate=`${m[1]} ${m[2]} ${m[3]} ${m[4]}`;
+      continue; }
+    if(!/^K\/\d{2}\//.test(t)) continue;
     const f=t.split('/').map(x=>String(x||'').trim()), v=f[1];
     const chs=x=>{ const c=String(x||'').replace(/\s+/g,'').toUpperCase(); return /^[A-Z0-9]{2,10}-?\d{4,8}$/.test(c)?c:''; };
     const tno=x=>{ const d=String(x||'').replace(/\D/g,''); return d.length===9?d.slice(0,5)+'-'+d.slice(5):''; };
@@ -10032,8 +10039,8 @@ function parseShakenQR(codes){
 // 読み取りの進み具合（11/27）：普通車は連結QR（2組）がそろったら完了。軽自動車は K/22 と K/32 がそろったら完了（紙の車検証は全部で6個、電子車検証は2個）
 function qrProgress(vals){
   const totals={}; vals.forEach(v=>{ if(v.sa) totals[v.sa.parity]=v.sa.total; });
-  const ks=new Set(); vals.forEach(v=>{ try{ const m=_z2h(_sjis(v.bytes)).match(/^K\/(\d{2})\//); if(m) ks.add(m[1]); }catch(e){} });
-  if(ks.size){ const paper=['02','51','61','71'].some(k=>ks.has(k)); return {kei:true,need:paper?6:2,have:ks.size,complete:ks.has('22')&&ks.has('32')}; }
+  const ks=new Set(); vals.forEach(v=>{ try{ const m=_z2h(_sjis(v.bytes)).match(/^K\/?(\d{2})(?:\/|\s)/); if(m) ks.add(m[1]); }catch(e){} });
+  if(ks.size){ const paper=['02','51','61','71'].some(k=>ks.has(k)); return {kei:true,need:paper?6:2,have:ks.size,complete:ks.has('32')&&(ks.has('22')||ks.has('02'))}; }
   const need=Object.values(totals).reduce((a,b)=>a+b,0)||5;
   return {kei:false,need:Math.max(need,5),have:vals.length,complete:Object.keys(totals).length>=2&&Object.entries(totals).every(([p,t])=>vals.filter(v=>v.sa&&v.sa.parity==p).length>=t)};
 }
@@ -10085,7 +10092,8 @@ function _qrScan(src,opt){
   // 地紋入りの車検証は、そのままでは読めなくても「縮小」「白黒化（しきい値固定）」で読めることが多い
   const PLAN={raw:[[320,0],[480,0],[640,0]], fast:[[360,0],[520,0]],
               hard:[[200,0],[200,100],[320,110],[240,125],[480,95]], band:[[200,0],[200,100],[320,110]],
-              more:[[160,0],[260,0],[160,110],[260,90],[260,140],[400,120],[200,80]]};
+              more:[[160,0],[260,0],[160,110],[260,90],[260,140],[400,120],[200,80]],
+              tiny:[[420,0],[420,120],[560,110],[560,140],[700,125],[420,150]], zoom:[[560,0],[700,0]]};   // 12/2：小さく写ったQR（軽自動車の本証など）を大きくして白黒にして読む
   const isFound=(x,y,w,h)=>[...found.values()].some(c=>Math.abs(c.cx-(x+w/2))<w*0.35&&Math.abs(c.cy-(y+h/2))<h*0.35);
   const tryBox=(x,y,w,h,mode)=>{
     for(const [target,th] of PLAN[mode]){
@@ -10121,18 +10129,39 @@ function _qrScan(src,opt){
   boxes.sort((p,q)=>p.q-q.q);
   const top=boxes.slice(0,48);
   const sq=(b,mf)=>{const m=Math.max(b.w,b.h)*mf, side=Math.max(b.w,b.h)+2*m;const x=Math.max(0,b.x+b.w/2-side/2),y=Math.max(0,b.y+b.h/2-side/2);return [x,y,Math.min(src.width-x,side),Math.min(src.height-y,side)];};
+  // ③' 12/2：小さく写ったQR（軽自動車の本証など）。見つかったQRの左右の、となりのQRがありそうな所を、QRの大きさぴったりの枠で細かくずらしながら、大きくして読む
+  const zoomDone=new Set();
+  const zoomNb=()=>{
+  if(found.size && incomplete() && !timeUp() && [...found.values()].some(c=>c.size<420)){
+    for(const c0 of [...found.values()]){
+      if(zoomDone.has(c0)) continue; zoomDone.add(c0);   // 同じQRのまわりは1回だけ探す
+      const q=c0.size/1.6;
+      for(const k of [1,2]) for(const sgn of [1,-1]){
+        let ok=false;
+        for(let f=1.3; f<=2.15 && !ok && incomplete() && !timeUp(); f+=0.03){
+          for(const sm of [1.2,1.12]){ const side=q*sm, x=c0.cx+sgn*(k-1+f)*q*(k>1?1:1)+(k>1?sgn*(k-1)*0.7*q:0)-side/2, y=c0.cy-side/2;
+            if(x<0||y<0||x+side>src.width||y+side>src.height||isFound(x,y,side,side)) continue;
+            if(tryBox(x,y,side,side,'zoom')){ ok=true; break; } }
+        }
+      }
+    }
+  }
+  };
   // ① そのまま読む
   for(const b of top){ if(!incomplete()||timeUp()) break; const [x,y,w,h]=sq(b,0.3); if(!isFound(x,y,w,h)) tryBox(x,y,w,h,'raw'); }
+  zoomNb();
   // ② 読めなかった候補を「縮小・白黒化」で読み直す
   for(const b of top){ if(!incomplete()||timeUp()) break; const [x,y,w,h]=sq(b,0.3); if(!isFound(x,y,w,h)) tryBox(x,y,w,h,'hard'); }
+  for(const b of top){ if(!incomplete()||timeUp()) break; const [x,y,w,h]=sq(b,0.3); if(Math.max(w,h)<260&&!isFound(x,y,w,h)) tryBox(x,y,w,h,'tiny'); }
+  zoomNb();
   // ③ 欠けがあれば、見つかったQRと同じ高さの帯を横方向に細かく探す
   if(found.size && incomplete()){
     const v=[...found.values()];
     const size=v.reduce((a,c)=>a+c.size,0)/v.length/1.4; // 余白を除いたQR本体の大きさ
     const cy=v.reduce((a,c)=>a+c.cy,0)/v.length;
-    for(const mode of ['fast','band']){
-      for(const k of [1.3,1.7]){
-        const side=size*k, step=size*0.4;
+    for(const mode of ['fast','band','tiny']){
+      for(const k of (mode==='tiny'?[1.12,1.25]:[1.3,1.7])){   // 12/2：小さいQRは、となりのQRが入らないようにきっちり切って、細かくずらして読む
+        const side=size*k, step=size*(mode==='tiny'?0.16:0.4);
         for(let x=0;x+side<=src.width&&incomplete()&&!timeUp();x+=step){
           const y=Math.max(0,Math.min(src.height-side,cy-side/2));
           if(!isFound(x,y,side,side)) tryBox(x,y,side,side,mode);
@@ -10140,6 +10169,7 @@ function _qrScan(src,opt){
       }
     }
   }
+  zoomNb();
   // ④ 連結QRの並び順（1/3,2/3,3/3）から欠けている位置を推定して、そこを重点的に読む
   if(found.size && incomplete() && !timeUp()){
     const groups={}; for(const c of found.values()) if(c.sa) (groups[c.sa.parity]=groups[c.sa.parity]||[]).push(c);
@@ -10569,9 +10599,9 @@ let _cam=null;
 function qrCamera(onPhoto){
   return new Promise(async resolve=>{
     const ov=document.createElement('div'); ov.className='sr-cam';
-    ov.innerHTML=`<div class="hd">車検証のQRコードにカメラを向けてください<br><small>右側の2つ → 左側の3つ の順に、1つずつ近づけて映すと確実です</small></div>
+    ov.innerHTML=`<div class="hd">車検証のQRコードにカメラを向けてください<br><small>QRは1つずつ近づけて映すと確実です（普通車は5個、軽自動車は本証2個・記録事項6個）。読めたQRは覚えておくので、順番は自由です</small></div>
       <div class="wrap"><video playsinline muted autoplay></video><div class="fr"></div></div>
-      <div class="stt">0 / 5 読み取り</div>
+      <div class="stt">QRコードを探しています…</div>
       <div class="bt"><button type="button" class="ph" data-a="close">閉じる</button><button type="button" class="ph" data-a="photo">🖼 写真から</button><button type="button" class="ok" data-a="done">この内容で入れる</button></div>`;
     document.body.appendChild(ov);
     const video=ov.querySelector('video'), stt=ov.querySelector('.stt'); const found=new Map();
@@ -10593,11 +10623,13 @@ function qrCamera(onPhoto){
       if(ended||!_cam) return;
       if(video.videoWidth){
         const vw=video.videoWidth,vh=video.videoHeight; n++;
-        const REG=[[0,0,1,1],[0.2,0.2,0.6,0.6],[0,0,0.5,1],[0.5,0,0.5,1],[0,0,0.36,1],[0.32,0,0.36,1],[0.64,0,0.36,1],[0.25,0,0.5,1]];
+        // 12/2：小さいQR（軽自動車の本証など）も読めるように、画面の真ん中・上下左右を拡大して読む枠を足した
+        const REG=[[0,0,1,1],[0.2,0.2,0.6,0.6],[0,0,0.5,1],[0.5,0,0.5,1],[0,0,0.36,1],[0.32,0,0.36,1],[0.64,0,0.36,1],[0.25,0,0.5,1],
+                   [0.3,0.3,0.4,0.4],[0.1,0.25,0.4,0.5],[0.5,0.25,0.4,0.5],[0.25,0.1,0.5,0.4],[0.25,0.5,0.5,0.4],[0.35,0.2,0.3,0.6]];
         const TH=[0,0,105,0,125,90];
         for(const [fx,fy,fw,fh] of [REG[0],REG[1+(n%(REG.length-1))]]){
           const th=TH[n%TH.length];
-          const sw=vw*fw,sh=vh*fh,sx=vw*fx,sy=vh*fy; const sc=Math.min(1.6,(th?900:1100)/Math.max(sw,sh));
+          const sw=vw*fw,sh=vh*fh,sx=vw*fx,sy=vh*fy; const sc=Math.min(fw*fh<0.3?2.6:1.6,(th?900:1100)/Math.max(sw,sh));
           c.width=Math.round(sw*sc); c.height=Math.round(sh*sc);
           ctx.drawImage(video,sx,sy,sw,sh,0,0,c.width,c.height);
           const d=ctx.getImageData(0,0,c.width,c.height);
@@ -10608,16 +10640,17 @@ function qrCamera(onPhoto){
             if(!found.has(key)){ found.set(key,{bytes:Uint8Array.from(r.binaryData),cx:0,cy:0,sa:(r.chunks||[]).find(x=>x.type==='structuredappend')}); if(navigator.vibrate) navigator.vibrate(60); }
           }
         }
-        if(n%24===0){
+        if(n%12===0){   // 12/2：じっくり読む回数を2倍に（小さいQRのため）
           const fc=document.createElement('canvas'); fc.width=vw; fc.height=vh; fc.getContext('2d').drawImage(video,0,0);
-          try{ const R=_qrScan(fc,{budget:2500}); for(const q of R.codes){ const key=Array.from(q.bytes).join(','); if(!found.has(key)){ found.set(key,q); if(navigator.vibrate) navigator.vibrate(60);} } }catch(e){}
+          const pg0=qrProgress([...found.values()]);   // 軽自動車で途中まで読めているときは、じっくり読む時間を長く
+          try{ const R=_qrScan(fc,{budget:pg0.kei&&!pg0.complete?6500:3500}); for(const q of R.codes){ const key=Array.from(q.bytes).join(','); if(!found.has(key)){ found.set(key,q); if(navigator.vibrate) navigator.vibrate(60);} } }catch(e){}
         }
         const vals=[...found.values()];
         const totals={}; vals.forEach(v=>{ if(v.sa) totals[v.sa.parity]=v.sa.total; });
         const need=Object.values(totals).reduce((a,b)=>a+b,0)||5;
         const info=parseShakenQR(vals);
         const PG=qrProgress(vals);
-        stt.textContent=`${PG.have} / ${PG.need} 読み取り`+(PG.kei?'（軽自動車）':'')+(info.typeNo?`　型式指定 ${info.typeNo}`:'')+(info.chassis?`　${info.chassis}`:'');
+        stt.textContent=(PG.have?(PG.kei?`${PG.have} 個読み取り（軽自動車：本証は2個・記録事項は6個）`:`${PG.have} / ${PG.need} 読み取り`):'QRコードを探しています…')+(info.typeNo?`　型式指定 ${info.typeNo}`:'')+(info.chassis?`　${info.chassis}`:'');
         const complete=Object.keys(totals).length>=2 && Object.entries(totals).every(([p,t])=>vals.filter(v=>v.sa&&v.sa.parity==p).length>=t);
         if(complete || PG.complete || (info.typeNo&&info.chassis)){ setTimeout(finish,300); return; }
       }

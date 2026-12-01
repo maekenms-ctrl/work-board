@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="c1d93d15df">
+<meta name="ark-ver" content="c141754ebb">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -965,6 +965,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   #wo-detail .wo-ptbl tr.wo-tr input,#wo-detail .wo-ptbl tr.wo-tr select{width:100%;min-width:0;box-sizing:border-box;}
 }
 .wo-work1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}   /* 11/30：作業箇所がある車でもI列（内容）を1行で出す */
+/* 12/2 初度登録（和暦で入れる） */
+.fr-w{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.fr-w select,.fr-w input{width:auto;min-width:0;}
+.fr-w .fr-g{width:5.2em;} .fr-w .fr-y{width:3.4em;text-align:center;} .fr-w .fr-m{width:4.2em;}
+.fr-w .fr-u{font-size:13px;color:var(--muted,#999);}
+.fr-w .fr-ad{font-size:12px;color:var(--muted,#999);margin-left:4px;white-space:nowrap;}
 </style>
 <style>html{touch-action:pan-x pan-y;}button,.btn,.selbtn,.tab-btn,.sw{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}</style>
 <script>
@@ -2021,6 +2027,24 @@ function _woPlateShort(p){ p=String(p||'').trim(); const m=p.match(/(\d{1,2}[-�
 function _woYmEra(ym){ const m=String(ym||'').match(/^(\d{4})-(\d{1,2})/); if(!m) return ''; const y=+m[1], mo=+m[2], k=y*100+mo;
   const [g,b]=k>=201905?['令和',2018]:k>=198902?['平成',1988]:k>=192601?['昭和',1925]:['',0]; if(!g) return `${y}年${mo}月`;
   const n=y-b; return `${y}年${mo}月（${g}${n===1?'元':n}年${mo}月）`; }
+// ── 12/2：初度登録を和暦（令和・平成・昭和）で入れる。中で持つのは今までどおり西暦の「YYYY-MM」。横に西暦を小さく出す ──
+const FR_ERA={'令和':2018,'平成':1988,'昭和':1925};
+function _frToYm(g,y,m){ y=String(y||'').normalize('NFKC').replace(/元/,'1').replace(/\D/g,''); m=+m||0; if(!FR_ERA[g]||!y||!m||m<1||m>12) return ''; const Y=FR_ERA[g]+(+y); if(+y<1||+y>64) return ''; return Y+'-'+String(m).padStart(2,'0'); }
+function _frParts(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})/); if(!mm) return {g:'令和',y:'',m:''}; const Y=+mm[1], mo=+mm[2], k=Y*100+mo;
+  const g=k>=201905?'令和':k>=198902?'平成':'昭和'; return {g,y:String(Y-FR_ERA[g]),m:String(mo)}; }
+function _frAD(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})/); return mm?`西暦 ${+mm[1]}年${+mm[2]}月`:''; }
+function _frHtml(ym,cb){ const p=_frParts(ym);
+  return `<span class="fr-w" data-cb="${cb}"><select class="fr-g" onchange="_frChange(this)">${Object.keys(FR_ERA).map(g=>`<option${g===p.g?' selected':''}>${g}</option>`).join('')}</select>`
+    +`<input class="fr-y" inputmode="numeric" maxlength="2" placeholder="年" value="${p.y}" oninput="_frChange(this)" onchange="_frChange(this)"><span class="fr-u">年</span>`
+    +`<select class="fr-m" onchange="_frChange(this)"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}"${String(i+1)===p.m?' selected':''}>${i+1}</option>`).join('')}</select><span class="fr-u">月</span>`
+    +`<small class="fr-ad">${_frAD(ym)}</small></span>`; }
+function _frChange(el){ const w=el.closest('.fr-w'); if(!w) return; const ad=w.querySelector('.fr-ad'), cb=window[w.dataset.cb];
+  const g=w.querySelector('.fr-g').value, y=w.querySelector('.fr-y').value.trim(), m=w.querySelector('.fr-m').value;
+  if(!y&&!m){ if(ad) ad.textContent=''; if(typeof cb==='function') cb(''); return; }   // 年も月も消した → 初度登録なし
+  const ym=_frToYm(g,y,m);
+  if(!ym){ if(ad) ad.textContent=y&&m?'（年が正しくありません）':''; return; }   // 入れている途中
+  if(ad) ad.textContent=_frAD(ym); if(typeof cb==='function') cb(ym); }
+function woFR(ym){ woSet('firstReg',ym); }
 function _woEraOnly(ym){ const m=_woYmEra(ym).match(/（(.+)）/); return m?m[1]:''; }   // 欄の横に元号だけ（西暦は欄に出ている）
 function _woTitle(j){ return j.plate||j.car||'（未入力）'; }
 // 入出庫管理表のI列（内容）：表を書き直したら、それに合わせて表示する（読めないときは覚えている内容）
@@ -2558,7 +2582,7 @@ let _woSRp=null;
 function _woSR(){
   if(window.SHAKEN) return Promise.resolve(window.SHAKEN);
   if(_woSRp) return _woSRp;
-  _woSRp=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='shaken-read.js?v=2026-11-27'; s.onload=()=>window.SHAKEN?res(window.SHAKEN):rej(new Error('x')); s.onerror=()=>{ _woSRp=null; rej(new Error('読み取りの準備ができませんでした（通信を確かめてください）')); }; document.head.appendChild(s); });
+  _woSRp=new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='shaken-read.js?v=2026-12-02'; s.onload=()=>window.SHAKEN?res(window.SHAKEN):rej(new Error('x')); s.onerror=()=>{ _woSRp=null; rej(new Error('読み取りの準備ができませんでした（通信を確かめてください）')); }; document.head.appendChild(s); });
   return _woSRp;
 }
 async function woReadQR(){
@@ -3210,8 +3234,8 @@ function woPhotoSavePC(){
 }
 async function _woPhotoSaveGo(j,items,ov){
   if(!items.length) return;
-  const car=_woFileName([j.car,j.plate].filter(Boolean).join(' ')||_woTitle(j))||'写真';
-  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(x.i+1).padStart(2,'0')+'_'+_woPhStgName(_woPhStgOf(j,x.p))+(x.p.tag?'_'+_woFileName(x.p.tag).slice(0,24):'')+'.'+ext; };
+  const car=_woPhNo(j);   // 12/2：写真の名前は「番号_連番」だけ（例：6785_09.jpg）
+  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(x.i+1).padStart(2,'0')+'.'+ext; };
   const blob=async p=>(await fetch(p.d)).blob();
   if(window.showDirectoryPicker){
     let dir; try{ dir=await window.showDirectoryPicker({id:'ark-photos',mode:'readwrite',startIn:'pictures'}); }catch(e){ if(e&&e.name==='AbortError') return; toast('フォルダーを開けませんでした：'+(e&&e.message||e),6000); return; }
@@ -4645,7 +4669,7 @@ function _woRenderDetail(box){
     <div class="field"><label>塗装タイプ <small id="wo-pt-note" style="font-weight:400;color:var(--muted)"></small></label><select id="wo-pt" onchange="woSet('paintType',this.value)"><option value="">—</option>${PAINT_TYPES.map(p=>`<option${j.paintType===p?' selected':''}>${p}</option>`).join('')}</select></div>
     <div class="field"><label>車台番号</label><input id="wo-chassis" value="${v('chassis')}" placeholder="例：RP3-1234567" oninput="woSet('chassis',this.value)" onblur="woChassisLearn()"><div class="wo-chb" id="wo-chb">${_woChassisChips(j)}</div></div>
     ${inp('typeNo','型式指定番号','inputmode="numeric" placeholder="例：12345"')}${inp('ruiNo','類別区分番号','inputmode="numeric" placeholder="例：0001"')}
-    <div class="field span2"><label>初度登録（年月）</label><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><input type="month" style="flex:1 1 150px;max-width:200px;min-width:0" value="${v('firstReg')}" onchange="woSet('firstReg',this.value);const e=this.nextElementSibling;if(e)e.textContent=_woEraOnly(this.value)"><span style="font-size:17px;font-weight:900;color:var(--accent);white-space:nowrap">${esc(_woEraOnly(j.firstReg))}</span></div></div>
+    <div class="field span2"><label>初度登録（和暦）</label>${_frHtml(j.firstReg,'woFR')}</div>
     ${inp('mileage','走行距離（km）','inputmode="numeric" placeholder="例：45678"')}
     <div class="field span2 wo-scan"><button type="button" class="btn" onclick="woReadQR()">📷 車検証QRを読む</button><button type="button" class="btn" onclick="document.getElementById('wo-lbl-in').click()">🏷 コーションプレートからカラー番号</button><input type="file" id="wo-qr-in" accept="image/*" hidden onchange="woReadQRFile(this)"><div class="wo-shk-drop" role="button" tabindex="0" onclick="document.getElementById('wo-qr-in').click()">🪪 <b>車検証の写真をここにドロップ</b><small>（タップ・クリックで写真を選ぶ）QRコードを読んで、車台番号・型式指定番号などを入れます。写真は保存しません</small></div><input type="file" id="wo-lbl-in" accept="image/*" hidden onchange="woReadLabel(this)"></div>
     ${(()=>{ const e=_woEstFor(j); return e?`<div class="field span2"><button type="button" class="btn" style="width:100%;justify-content:center" onclick="woEstFill()">🧾 見積りツールの車両情報を入れる（${esc([e.chassis&&'車台 '+e.chassis,e.color&&'カラー '+e.color,e.ptype].filter(Boolean).join(' ／ '))}）</button></div>`:''; })()}
@@ -4808,6 +4832,8 @@ function woPhotoView(i){
 //  1枚：そのまま JPEG。選んだ写真が2枚以上で、その中の1枚をドラッグ：まとめて ZIP（1つのファイルにして出す）
 const WO_PH_DRAG=!!(window.matchMedia&&matchMedia('(pointer:fine)').matches)&&/Chrome|Edg/.test(navigator.userAgent);
 function _woDataBytes(d){ const b=atob(String(d).split(',')[1]||''); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+// 写真のファイル名の頭：登録番号の数字（例：神戸342ま0556 → 0556、6785 → 6785）。番号がなければ車種
+function _woPhNo(j){ const m=String(j.plate||'').normalize('NFKC').match(/(\d[\d・.\-‐ー ]*)$/); const d=m?m[1].replace(/\D/g,''):''; return d||_woFileName(j.car||_woTitle(j))||'写真'; }
 function _woFileBase(j){ return String([j.car,j.plate].filter(Boolean).join('_')||'写真').normalize('NFKC').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40); }
 const _WO_CRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
 function _woCrc(u){ let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=_WO_CRC[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
@@ -4825,7 +4851,7 @@ function _woZip(files){
 function _woPhDrag(ev,i){
   try{
     const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!ev.dataTransfer) return;
-    const base=_woFileBase(j), nm=k=>`${base}_${String(k+1).padStart(2,'0')}.jpg`;
+    const base=_woPhNo(j), nm=k=>`${base}_${String(k+1).padStart(2,'0')}.jpg`;
     const sel=WOPS.jid===j.id?WO_PHOTOS.map((x,k)=>({x,k})).filter(o=>WOPS.sel.has(o.x.pid)):[];
     let blob,name,mime;
     if(sel.length>1&&sel.some(o=>o.x===p)){ blob=_woZip(sel.map(o=>({name:nm(o.k),data:_woDataBytes(o.x.d)}))); name=`${base}_写真${sel.length}枚.zip`; mime='application/zip'; }
