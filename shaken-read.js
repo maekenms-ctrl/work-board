@@ -9970,7 +9970,7 @@ return { alignmentPattern: alignmentPattern, dimension: dimension };
 
 (function(){
 'use strict';
-const SR_VER='2026-12-02';
+const SR_VER='2026-12-02b';
 const _st=document.createElement('style');
 _st.textContent=`
 .sr-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20000;display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -10810,5 +10810,53 @@ async function faxFile(f,own,known){
   }catch(e){ throw new Error(_errMsg(e)); }
   finally{ _busy(null); [wj,we].forEach(w=>{ if(w) try{w.terminate();}catch(e){} }); }
 }
-window.SHAKEN={ver:SR_VER, scan:_qrScan, parseRaw:parseShakenQR, qrProgress, jsQR, qrCamera, qrFile, labelFile, parseShakenQR:(c)=>_clean(parseShakenQR(c)), parseLabelText, faxFile, faxParse, faxInsName, faxFix};
+// ── 12/2：走行距離（メーターの写真から読む）。見積りツールと同じ読み方。写真は保存しない ──
+function _odoPrep(src){
+  const out=[];
+  const s=Math.min(1,1800/Math.max(src.width,src.height));const w=Math.round(src.width*s),h=Math.round(src.height*s);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0,w,h);
+  const d=ctx.getImageData(0,0,w,h),a=d.data,g=new Uint8Array(w*h);let sum=0;
+  for(let i=0;i<w*h;i++){ const v=Math.max(a[i*4],a[i*4+1],a[i*4+2]); g[i]=v; sum+=v; } // 明るい文字（白・オレンジ・青）を拾うため最大値
+  const dark=sum/(w*h)<128; // メーターは暗い背景に明るい数字が多い → 白黒反転して「白地に黒文字」に
+  const {th}=_otsu(g,{[Symbol.iterator]:function*(){for(let i=0;i<w*h;i++)yield i;}});
+  const mk=(fn)=>{const o=document.createElement('canvas');o.width=w;o.height=h;const x=o.getContext('2d');const id=x.createImageData(w,h);for(let i=0;i<w*h;i++){const v=fn(g[i]);id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=255;}x.putImageData(id,0,0);return o;};
+  out.push(mk(v=>{const b=v>th?255:0;return dark?255-b:b;}));          // 白黒化
+  out.push(mk(v=>{const b=v>Math.min(250,th+40)?255:0;return dark?255-b:b;})); // 明るい部分だけ（光の映り込み対策）
+  out.push(mk(v=>dark?255-v:v));                                        // 階調のまま
+  return out;
+}
+function parseOdoText(text){
+  let T=String(text||'').toUpperCase().replace(/(\d)[,，](\d{3})/g,'$1$2').replace(/[|]/g,'1');
+  const ok=n=>n>=1&&n<=1999999;
+  // ① 「ODO 45678」
+  let m=T.match(/[O0]D[O0]\s*[:.]?\s*(\d{1,7})(?![\d.])/); if(m&&ok(+m[1])) return +m[1];
+  // ② 「45678 km」（小数のトリップは除く）
+  const kms=[...T.matchAll(/(?<![\d.:])(\d{2,7})(?![\d.:])\s*K\s*M/g)].map(x=>+x[1]).filter(ok);
+  const lines=T.split('\n');
+  const tripVals=new Set(); lines.forEach(l=>{ if(/TR[I1]P/.test(l)) (l.match(/\d+/g)||[]).forEach(v=>tripVals.add(+v)); });
+  const kms2=kms.filter(v=>!tripVals.has(v));
+  if(kms2.length) return Math.max(...kms2);
+  // ③ 機械式（数字が1つずつ枠に入っている「0 8 7 6 5 4」）
+  for(const l of lines){ const q=l.match(/(?:^|[^\d.])((?:\d\s+){4,6}\d)(?![\d.])/); if(q){ const v=+q[1].replace(/\s+/g,''); if(ok(v)) return v; } }
+  // ④ 4桁以上の数字（時刻・小数は除く）で一番大きいもの
+  const nums=[...T.matchAll(/(?<![\d.:])(\d{4,7})(?![\d.:])/g)].map(x=>+x[1]).filter(v=>ok(v)&&!tripVals.has(v));
+  return nums.length?Math.max(...nums):null;
+}
+async function odoFile(f){
+  _busy('文字認識を準備しています…（初回は少し時間がかかります）');
+  let worker=null;
+  try{
+    await _loadTesseract();
+    const src=await _fileToCanvas(f,2600);
+    worker=await _newWorker('eng');
+    let val=null; const cands=_odoPrep(src);
+    for(const psm of ['11','6']){
+      await worker.setParameters({tessedit_char_whitelist:'0123456789.,:ODTRIPKMABkm ',tessedit_pageseg_mode:psm});
+      for(let i=0;i<cands.length&&val==null;i++){ _busy(`走行距離を読み取っています…（${psm==='11'?i+1:i+1+cands.length}/${cands.length*2}）`); const {data}=await worker.recognize(cands[i]); val=parseOdoText(data.text); }
+      if(val!=null) break;
+    }
+    return val;
+  } finally{ _busy(null); if(worker) try{ worker.terminate(); }catch(e){} }
+}
+window.SHAKEN={ver:SR_VER, scan:_qrScan, parseRaw:parseShakenQR, qrProgress, jsQR, qrCamera, qrFile, labelFile, parseShakenQR:(c)=>_clean(parseShakenQR(c)), parseLabelText, faxFile, faxParse, faxInsName, faxFix, odoFile, parseOdoText};
 })();

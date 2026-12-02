@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="887632c91b">
+<meta name="ark-ver" content="b67e9ed3a2">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -216,9 +216,9 @@ const CFG = {apiKey:"AIzaSyBCUH7KW9IanTh2s6OoFumSQe4Pzm_2aiA",authDomain:"ark-sh
 
 // 作業ボードと同じ工程定義
 const STEPS = [
-  {k:'bankin',n:'板金・取替',c:'#ffb020'},{k:'toso',n:'塗装',c:'#FF2BD6'},
+  {k:'bankin',n:'鈑金・取替',c:'#ffb020'},{k:'toso',n:'塗装',c:'#FF2BD6'},
   {k:'migaki',n:'磨き・仕上げ',c:'#5ec98f'},{k:'kumitsuke',n:'組付',c:'#00E5FF'},
-  {k:'obd',n:'OBDコンピュータチェック',c:'#fb7185'},{k:'kensa',n:'洗車・完成検査',c:'#4ea1ff'}];
+  {k:'obd',n:'OBD点検',c:'#fb7185'},{k:'kensa',n:'洗車・完成検査',c:'#4ea1ff'}];
 const DONE_C = '#c6d400';
 const MAX_EV = 2000;          // 過去の通知も含めて保存する件数
 const KEEP_DAYS = 45;         // 過去タブに残す日数
@@ -255,7 +255,9 @@ function carName(v){
     .replace(/\s{2,}/g, ' ');
 }
 function carLabel(j){ return [carName(j.car), j.plate ? plateNum(j.plate) || j.plate : ''].filter(Boolean).join(' ') || '（登録番号未入力）'; }
-function stepNext(j){ for(const s of STEPS){ const st=j.steps&&j.steps[s.k]; if(st&&st.need&&!st.done) return s; } return null; }
+// 12/2：「今の工程」は、作業ボードと同じく整備・車検も入れて、始まっている工程（開始日あり・未完了）を先に
+const STEPS_ALL = [STEPS[0],STEPS[1],STEPS[2],STEPS[3],{k:'seibi',n:'整備',c:'#14b8a6'},{k:'shaken',n:'車検',c:'#0f7a52'},STEPS[4],STEPS[5]];
+function stepNext(j){ for(const s of STEPS_ALL){ const st=j.steps&&j.steps[s.k]; if(st&&st.need&&!st.done&&st.date) return s; } for(const s of STEPS_ALL){ const st=j.steps&&j.steps[s.k]; if(st&&st.need&&!st.done) return s; } return null; }
 function tsOf(v){ if(!v) return 0; if(typeof v.toMillis==='function') return v.toMillis(); const t=Date.parse(v); return isNaN(t)?0:t; }
 
 // ───────── 変更の見分け（作業ボード） ─────────
@@ -625,7 +627,7 @@ function renderToday(){
   const due  = jobs.filter(j=>j.dueDate===t);
   const ready= jobs.filter(j=>!stepNext(j));
   const parts= jobs.filter(j=>(j.parts||[]).some(p=>p.status==='未発注'||p.status==='発注済'));
-  const byStep = STEPS.map(s=>({s, js:jobs.filter(j=>{ const n=stepNext(j); return n&&n.k===s.k; })})).filter(x=>x.js.length);
+  const byStep = STEPS_ALL.map(s=>({s, js:jobs.filter(j=>{ const n=stepNext(j); return n&&n.k===s.k; })})).filter(x=>x.js.length);
   const row = (j, pill, pc, extra='') => `<div class="row" data-num="${esc(plateNum(j.plate))}" data-car="${esc(j.car||'')}" data-jid="${esc(j.id||'')}" style="cursor:pointer">
     <span class="pill" style="background:${pc}">${esc(pill)}</span><span class="x">${esc(carLabel(j))}</span>${extra}</div>`;
   let h = '';

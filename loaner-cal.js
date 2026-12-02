@@ -20,11 +20,11 @@
  *   reloadBtn()  表を読み直すボタン（なければ ''）   warn()  上に出す注意（なければ ''）   errs()  下に出す注意（HTML）
  *   onOpen()  onClose()   formNote(b)  予約の画面に出す説明（HTML）
  * ===================================================================== */
-var LCAL_VER = '2026-11-24';
+var LCAL_VER = '2026-12-02';
 var OPEN_END = '9999-12-31';
 // レンタカーの枠（10/31）：中の名前（n）は前のまま（前の予約を引き継ぐため）。レンタカー1・2＝トヨレン①②（前の「他社レンタカー①②」）、3・4＝キンレン①②
 var RENTAL_ROWS = [{n:'レンタカー1',lab:'トヨレン①',ext:1},{n:'レンタカー2',lab:'トヨレン②',ext:1},{n:'レンタカー3',lab:'キンレン①',ext:1},{n:'レンタカー4',lab:'キンレン②',ext:1},{n:'レンタカー5',lab:'その他レンタカー',ext:1,multi:1}]   // 11/24：レンタカー5＝その他レンタカー（何台でも入る・重なりにしない）;
-var LOANER_CARS = [{n:'N-BOX'},{n:'ラパン',low:1},{n:'フィット',low:1},{n:'フリード'},{n:'プリウス',low:1},{n:'ミライース',low:1},{n:'ムーブ'}];   // low：全高1550mm以下
+var LOANER_CARS = [{n:'N-BOX'},{n:'ラパン',low:1},{n:'フィット',low:1},{n:'フリード'},{n:'プリウス',low:1},{n:'ミライース',low:1},{n:'ムーブ'},{n:'スペーシア'}];   // low：全高1550mm以下
 var LOANER_KINDS = [{k:'鈑金塗装',c:'#E6FF1A'},{k:'整備',c:'#FF2BD6'},{k:'車検点検',c:'#00E5FF'}];   // ネオンイエロー／ネオンピンク／ネオンブルー
 var SHOP_CLOSED = (typeof SHOP_CLOSED !== 'undefined' && SHOP_CLOSED) || {w:[],d:[]};
 var _lcMonth = null, _LC_JUMP = null, _LC_VIS = null;
