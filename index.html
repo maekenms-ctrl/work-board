@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="7b05189108">
+<meta name="ark-ver" content="9572efd5ca">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -606,9 +606,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-inl>.field{width:auto;flex:0 1 auto;min-width:0;margin:0;}
 .wo-inl>.field input{min-width:200px;}
 .wo-two{display:flex;gap:24px;align-items:flex-start;margin-top:6px;}
-.wo-two-l{flex:1 1 55%;min-width:0;}
-.wo-two-r{flex:1 1 45%;min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--border,#3a3f46);padding-left:18px;}
+.wo-two-l{flex:1 1 50%;min-width:0;}
+.wo-two-r{flex:1 1 50%;min-width:0;display:flex;flex-direction:column;gap:6px;border-left:1px solid var(--border,#3a3f46);padding-left:18px;}
 .wo-two-r .wo-inl{flex-direction:column;gap:6px;}
+.wo-two-r>.wo-sec,.wo-two-r>.wo-fold-b{align-self:stretch;}
+.wo-sec[data-sec="aja"] .fold-sum{min-width:120px;}
+.wo-two-r .wo-aja{flex:1 1 100%;width:100%;box-sizing:border-box;}
 @media(max-width:900px){ .wo-two{flex-direction:column;gap:6px;} .wo-two-r{border-left:0;padding-left:0;} .wo-two-r .wo-inl{flex-direction:row;} }
 /* 作業箇所の車体図：画面の幅いっぱいに大きく（縦横の比率はそのまま） */
 .wo-mapwrap{width:100%;}
@@ -2644,6 +2647,7 @@ function _woFoldSum(k,j){
       const L=woLoanerInfo(j); if(L) return [_lbLabel(L.car)||'代車',(L.from?md(L.from)+'〜'+(L.to==='9999-12-31'?'返却未定':(md(L.to)||'')):''),L.now?'貸出中':'予定'].filter(Boolean).join(' ');
       return j.loanerUse===true?([_lbLabel(j.loanerCar)||'代車あり',(j.loanerFrom?md(j.loanerFrom)+'〜'+(md(j.loanerTo)||''):'')].filter(Boolean).join(' ')):'未選択'; }
     if(k==='sup') return [j.glassVendor&&('ガラス '+j.glassVendor),j.coating?('コーティング'+(j.coatType?' '+j.coatType:'')):_woCoatNo(j)?'コーティングなし':''].filter(Boolean).join(' ／ ')||'未選択';
+    if(k==='aja') return _woAjaOn(j)?woAjaText(j,true):'未入力';
     if(k==='parts'){ const n=(typeof WO_FILES!=='undefined'?WO_FILES.length:0); return [(j.parts||[]).length?(j.parts||[]).length+'点':'',(j.suppliers||[]).join('・'),n&&('PDF '+n)].filter(Boolean).join(' ／ ')||'なし'; }   // 12/2：発注元・PDFは部品に入れた
   }catch(e){}
   return '';
@@ -2660,7 +2664,7 @@ function _woFold(box,j){
     if(!L.length) continue;
     h.after(body); L.forEach(x=>body.appendChild(x));
     const before=area&&(h.compareDocumentPosition(area)&Node.DOCUMENT_POSITION_FOLLOWING);
-    const open=k in WO_FOLD.st?WO_FOLD.st[k]:(window.innerWidth>=900?true:!before);   // 11/16：パソコン（横）は全部開いた状態から
+    const open=k in WO_FOLD.st?WO_FOLD.st[k]:k==='aja'?false:(window.innerWidth>=900?true:!before);   // 12/3：AJの立会い予定は最初畳む   // 11/16：パソコン（横）は全部開いた状態から
     h.classList.add('wo-foldh'); h.insertAdjacentHTML('beforeend',`<span class="fold-sum"></span><span class="fold-i">▼</span>`);
     _woFoldSet(h,body,open,j);
     h.addEventListener('click',e=>{ if(e.target.closest('button,input,select,a,label')) return; const o=!h.classList.contains('open'); WO_FOLD.st[k]=o; _woFoldSet(h,body,o,_woCurJob()); });
@@ -3797,8 +3801,8 @@ function woAjaHtml(j){
   if(!_woInsKinds(j).length&&!_woAjaOn(j)) return '';
   const a=j.aja||{}, ins=_woInsKinds(j).map(k=>(j.ins||{})[k]).find(x=>x&&(x.co||x.aj));
   const ap=k=>`<button type="button" class="selbtn${a.ap===k?' on':''}" onclick="woAja('ap','${k}',1)">${k}</button>`;
-  // 12/2：最初は畳んだ状態（見出しに予定を出す）。開いた車は、画面を描き直しても開いたまま（WO_AJA_OPEN）
-  return `<details class="field span2 wo-aja"${WO_AJA_OPEN.has(j.id)?' open':''} ontoggle="if(this.open) WO_AJA_OPEN.add('${j.id}'); else WO_AJA_OPEN.delete('${j.id}')"><summary>🤝 AJ（アジャスター）の立会い予定 <span>${_woAjaOn(j)?esc(woAjaText(j)):'未入力'}</span></summary>
+  // 12/3：自分の項目（data-sec="aja"）。最初は畳んだ状態で、見出しに予定を出す（_woFold）
+  return `<div class="field span2 wo-aja">
     ${ins&&!a.co&&!a.name?`<button type="button" class="btn" style="margin-bottom:8px" onclick="woAjaFromIns()">保険の会社・AJを入れる（${esc([ins.co,ins.aj].filter(Boolean).join(' '))}）</button>`:''}
     <div class="wo-aja-g">
       <div><small>会社名</small><input value="${esc(a.co||'')}" placeholder="例：東京海上日動" oninput="woAja('co',this.value)" onchange="woRenderList()"></div>
@@ -3807,8 +3811,7 @@ function woAjaHtml(j){
       <div><small>午前・午後</small><div class="check-group">${ap('AM')}${ap('PM')}</div></div>
       <div><small>時間</small><input type="time" value="${esc(a.time||'')}" onchange="woAja('time',this.value,1)"></div>
     </div>
-    ${_woAjaOn(j)?`<button type="button" class="btn" style="margin-top:8px" onclick="woAjaClear()">立会い予定を消す</button>`:''}</details>`; }
-const WO_AJA_OPEN=new Set();
+    ${_woAjaOn(j)?`<button type="button" class="btn" style="margin-top:8px" onclick="woAjaClear()">立会い予定を消す</button>`:''}</div>`; }
 function woAja(f,v,big){ const j=_woCurJob(); if(!j) return; j.aja=j.aja||{}; if(f==='ap'&&j.aja.ap===v) v=''; j.aja[f]=v;
   if(f==='time'&&v&&!j.aja.ap){ j.aja.ap=+v.slice(0,2)<12?'AM':'PM'; big=1; }   // 時間を入れたら午前・午後も自動
   woTouch(j,!!big); if(big){ woRenderDetail(); woRenderList(); } }
@@ -4049,7 +4052,7 @@ const M_TILES=[
   {k:'photo',i:'📷',n:'写真',c:'#e4ff1a'},{k:'area',i:'🩹',n:'作業箇所',c:'#3b82f6'},{k:'steps',i:'🔧',n:'工程・担当',c:'#f59e0b'},
   {k:'parts',i:'📦',n:'部品',c:'#16a34a'},{k:'note',i:'⚠️',n:'注意事項',c:'#ef4444'},{k:'src',i:'🏢',n:'依頼元',c:'#8b5cf6'},
   {k:'car',i:'🚗',n:'車両',c:'#0ea5e9'},{k:'pay',i:'💴',n:'区分・支払い',c:'#14b8a6'},{k:'loan',i:'🔑',n:'代車',c:'#a855f7'},
-  {k:'sup',i:'🧾',n:'ガラス・コーティング',c:'#64748b'},{k:'acts',i:'⋯',n:'保存・納車',c:'#475569'},{k:'kz',i:'🏛',n:'陸自で検査中',c:'#0f7a52'}];   // kz：押すとその場で検査中を付け外し（11/20。車検の車だけ）
+  {k:'sup',i:'🧾',n:'ガラス・コーティング',c:'#64748b'},{k:'aja',i:'🤝',n:'AJ立会い',c:'#0ea5e9'},{k:'acts',i:'⋯',n:'保存・納車',c:'#475569'},{k:'kz',i:'🏛',n:'陸自で検査中',c:'#0f7a52'}];   // kz：押すとその場で検査中を付け外し（11/20。車検の車だけ）
 
 // ── 11/17 画面の行き来（スマホだけ）：M.view＝'list'（車両一覧）／'car'（車の画面）。項目を開いているときは M.sec ──
 M.view='list'; M.listY=0;
@@ -4868,10 +4871,7 @@ function _woRenderDetail(box){
     <div class="field half"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>
     ${_woNeedKyotei(j)?`<div class="field half"><label>協定</label><div class="check-group"><button type="button" class="selbtn wo-st-no${!j.kyotei||j.kyotei==='未完'?' on':''}" onclick="woSt('kyotei','未完')">未完</button><button type="button" class="selbtn wo-st-ok${j.kyotei==='完了'?' on':''}" onclick="woSt('kyotei','完了')">完了</button><button type="button" class="selbtn${j.kyotei==='不要'?' on':''}" onclick="woSt('kyotei','不要')">不要</button></div>${j.kyotei==='完了'&&j.kyoteiDate?`<div style="margin-top:6px;font-size:13px;color:var(--muted)">協定日：${esc(j.kyoteiDate.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))}</div>`:''}</div>`:''}
     ${woInsHtml(j)}
-    ${woAjaHtml(j)}
   </div>
-  <div class="wo-sec" data-sec="loan"><span class="bar"></span>代車</div>
-  ${lbDetailHtml(j)}
   </div><div class="wo-two-r">
   <div class="wo-sec" data-sec="sup" style="margin-top:4px"><span class="bar"></span>ガラス・コーティング</div>
   <div class="wo-inl">
@@ -4885,6 +4885,9 @@ function _woRenderDetail(box){
       <textarea class="wo-coat-in" rows="${Math.min(4,Math.max(1,Math.ceil(String(j.coatType||'').length/14)))}" style="margin-top:8px;width:100%;max-width:100%;box-sizing:border-box;resize:none;overflow:hidden;line-height:1.4;field-sizing:content;min-height:44px" placeholder="${_woCoatDir().length?'一覧にない種類は入力（次から一覧に出ます）':'コーティングの種類（例：ガラス系 3年）。入れると次から選べます'}" oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';woSet('coatType',this.value)" onchange="woCoatLearn(this.value)" onfocus="this.style.height='auto';this.style.height=this.scrollHeight+'px'">${v('coatType')}</textarea>`:''}
     </div>
   </div>
+  ${(()=>{ const h=woAjaHtml(j); return h?`<div class="wo-sec" data-sec="aja"><span class="bar"></span>AJ立会い予定</div><div class="wo-inl">${h}</div>`:''; })()}
+  <div class="wo-sec" data-sec="loan"><span class="bar"></span>代車</div>
+  ${lbDetailHtml(j)}
   </div></div>
   <div class="wo-sec" data-sec="area"><span class="bar"></span>作業箇所</div>
   ${_woMapsHtml(j)}
