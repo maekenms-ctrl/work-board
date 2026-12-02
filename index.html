@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="9572efd5ca">
+<meta name="ark-ver" content="854d6e56c7">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -1440,7 +1440,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
       <button type="button" class="btn" onclick="if(LB.sheetUrl){_lbSheetLoad();toast('入庫管理表を確認しています…');}else toast('入庫管理表が設定されていません（見積りツールの設定で連動してください）',6000)">🔄 今すぐ確認</button>
     </div>
     <div class="sg"><h3>チーム共有 <span id="cloud-badge" style="font-size:12px;color:var(--muted)"></span></h3>
-      <div class="sg-note">ログインすると、同じチームの全端末で作業指示・車両配置・写真を共有します（部品発注のPDFとお客様名は共有しません）。</div>
+      <div class="sg-note">ログインすると、同じチームの全端末で作業指示・車両配置・写真を共有します（お客様名は共有しません。部品伝票はチームで共有し、端末には残しません）。</div>
       <div id="cloud-login-box">
         <div class="fgrid">
           <div class="field"><label>メールアドレス</label><input id="cloud-email" type="email" autocomplete="username" placeholder="staff@example.com"></div>
@@ -2829,24 +2829,45 @@ async function woFilesList(jid){
     for(let i=0;i<rows.length;i++){ const v=rows[i]; let m=null;
       if(!SEC.ok) m=v.meta; else if(SEC.key){ try{ m=await _dec(SEC.key,v.meta); }catch(e){} }
       if(m) out.push({...m,key:keys[i]}); }
+    // 12/3：共有の部品伝票（メモリーにだけある。端末には保存しない）
+    if(WO_FCLOUD.jid===jid){ const dels=_woPdfDels();
+      for(const fid of Object.keys(WO_FCLOUD.f)){ const c=WO_FCLOUD.f[fid]; if(dels[fid]||!_woFcDone(c)||out.some(f=>(f.fid||String(f.key).split('|')[1])===fid)) continue;
+        out.push({name:c.name||'parts.pdf',size:c.size||0,at:c.fat||'',fid,n:c.n,key:'c|'+fid,cloud:true}); } }
     return out.sort((a,b)=>(a.at||'')<(b.at||'')?-1:1);
   }catch(e){ return []; }
 }
+// ── 12/3：部品伝票は PDF と写真。チームの共有（Firestore）にだけ入れ、端末には残さない ──
+//  ・開いている作業指示の伝票だけ、共有から読んでメモリーに持つ（WO_FCLOUD）。画面を閉じれば消える
+//  ・写真は長い辺 2400px の JPEG に縮めてから入れる（1件 8MBまで）
+//  ・前からこの端末に入っていたPDF（11/7〜）は、共有に入っているのを確かめてから端末から消す
+const WO_FCLOUD={jid:null,f:{}};
+function _woFcDone(c){ if(!c||!c.n) return false; for(let i=0;i<c.n;i++) if(c.c[i]==null) return false; return true; }
+function _woFileIsImg(name){ return /\.(jpe?g|png|webp|gif|heic)$/i.test(String(name||'')); }
+function _woFileMime(name){ return _woFileIsImg(name)?(/\.png$/i.test(name)?'image/png':'image/jpeg'):'application/pdf'; }
+async function _woSlipImg(f){
+  let bmp=null; try{ bmp=await createImageBitmap(f); }catch(e){}
+  if(!bmp){ bmp=await new Promise((res,rej)=>{ const u=URL.createObjectURL(f), im=new Image(); im.onload=()=>{ URL.revokeObjectURL(u); res(im); }; im.onerror=()=>{ URL.revokeObjectURL(u); rej(new Error('img')); }; im.src=u; }); }
+  const W=bmp.width, H=bmp.height, k=Math.min(1,2400/Math.max(W,H)); const c=document.createElement('canvas'); c.width=Math.round(W*k); c.height=Math.round(H*k);
+  c.getContext('2d').drawImage(bmp,0,0,c.width,c.height); try{ bmp.close&&bmp.close(); }catch(e){}
+  const b=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85)); c.width=c.height=0; return b;
+}
 async function woFileAdd(input){
   const j=_woCurJob(); const files=[...(input.files||[])]; input.value=''; if(!j||!files.length) return;
-  if(SEC.ok&&!SEC.key){ toast('ロックを解除してから操作してください'); return; }
-  _busy('PDFを取り込んでいます…'); let n=0;
+  if(!_woCloudOk()){ toast('部品伝票は端末に残さず、チームの共有にだけ入れます。設定タブでログインしてから添付してください',7000); return; }
+  _busy('部品伝票を取り込んでいます…'); let n=0;
   for(const f of files){
-    if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name)){ toast(`${f.name} はPDFではないため追加しませんでした`,5000); continue; }
-    if(f.size>WO_FILE_MAX){ toast(`${f.name} は大きすぎます（20MBまで）`,5000); continue; }
+    const isPdf=/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name), isImg=/^image\//.test(f.type)||_woFileIsImg(f.name);
+    if(!isPdf&&!isImg){ toast(`${f.name} はPDFでも写真でもないため追加しませんでした`,5000); continue; }
     try{
-      const buf=await f.arrayBuffer(); const fid=Date.now().toString(36)+Math.random().toString(36).slice(2,6); const meta={name:f.name,size:f.size,at:new Date().toISOString(),fid};
-      const key=await _woFileStore(j.id,fid,meta,buf); n++;
-      if(f.size>WO_PDF_SHARE_MAX) toast(`${f.name} は大きいため、この端末だけに入れました（チームで共有できるのは8MBまで）`,6000);
-      else _woPdfUp(j.id,key,meta,buf);
-    }catch(e){ toast(`${f.name} を保存できませんでした（容量不足の可能性）`,6000); }
+      let buf, name=f.name||'';
+      if(isImg){ const b=await _woSlipImg(f); buf=await b.arrayBuffer(); name=_woFileName(name.replace(/\.[^.]*$/,''))||'部品伝票'; name+='.jpg'; }
+      else buf=await f.arrayBuffer();
+      if(buf.byteLength>WO_PDF_SHARE_MAX){ toast(`${f.name} は大きすぎます（1件8MBまで）`,6000); continue; }
+      const fid=Date.now().toString(36)+Math.random().toString(36).slice(2,6); const meta={name,size:buf.byteLength,at:new Date().toISOString(),fid};
+      if(await _woPdfUp(j.id,null,meta,buf)) n++;
+    }catch(e){ console.warn('部品伝票',e); toast(`${f.name} を入れられませんでした`,6000); }
   }
-  _busy(null); WO_FILES_FOR=null; await woRenderFiles(); if(n) toast(`PDFを${n}件添付しました`);
+  _busy(null); WO_FILES_FOR=null; await woRenderFiles(); if(n) toast(`部品伝票を${n}件入れました（チームで共有・端末には残しません）`);
 }
 // ── 部品発注のPDFをチームで共有（11/7）──
 //  ・共有の photos に kind:'pdf' として入れる（1件に入る大きさに限りがあるので、約0.9MBずつに分けて入れる）。写真と同じく、開いている作業指示の分だけ読む
@@ -2871,7 +2892,7 @@ async function _woPdfUp(jid,key,meta,buf){
   try{
     const {fs}=CLOUD.fb, b=_ab2b64(buf), n=Math.max(1,Math.ceil(b.length/WO_PDF_CH));
     for(let i=0;i<n;i++) await fs.setDoc(fs.doc(CLOUD.db,'photos',_woPdfKey(jid,meta.fid,i)),{jid:String(jid),kind:'pdf',fid:meta.fid,name:String(meta.name||'parts.pdf').slice(0,120),size:meta.size||buf.byteLength,fat:meta.at||'',i,n,d:b.slice(i*WO_PDF_CH,(i+1)*WO_PDF_CH),by:(CLOUD.user&&CLOUD.user.email)||'',dev:WO_DEV,at:fs.serverTimestamp()});
-    meta.up=true; meta.n=n; await _woFileMetaPut(key,meta); return true;
+    meta.up=true; meta.n=n; if(key) await _woFileMetaPut(key,meta); return true;
   }catch(e){ console.warn('PDFの共有',e); toast('PDFをチームで共有できませんでした'+(/permission/.test(String(e&&e.code))?'（Firestoreのルールで、photos に新しい項目を書けない可能性があります）':'（通信を確かめてください）')+'。この端末には入っています',8000); return false; }
   finally{ _WO_PDF_UP.delete(meta.fid); }
 }
@@ -2879,38 +2900,37 @@ function _woPdfDelCloud(jid,fid,n){ if(!_woCloudOk()) return; const {fs}=CLOUD.f
 // 写真の共有を読んだときに、PDFも合わせる（同じ読み込みに入っているので、読む回数は増えない）
 let _WO_PDF_SYNC=null, _WO_PDF_NEXT=null;
 async function _woPdfSync(jid,docs){
-  if(_WO_PDF_SYNC){ _WO_PDF_NEXT=[jid,docs]; return; } _WO_PDF_SYNC=jid;
+  const cloud={}; for(const v of docs){ const c=cloud[v.fid]||(cloud[v.fid]={name:v.name,size:v.size,fat:v.fat,n:v.n,c:{}}); c.c[v.i]=v.d; }
+  WO_FCLOUD.jid=jid; WO_FCLOUD.f=cloud;   // 12/3：メモリーだけに持つ（端末には保存しない）
+  if(_WO_PDF_SYNC){ _WO_PDF_NEXT=[jid,docs]; if(WO_CUR===jid){ WO_FILES_FOR=null; woRenderFiles(); } return; } _WO_PDF_SYNC=jid;
   try{
-    const cloud={}; for(const v of docs){ const c=cloud[v.fid]||(cloud[v.fid]={name:v.name,size:v.size,fat:v.fat,n:v.n,c:{}}); c.c[v.i]=v.d; }
-    const local=await woFilesList(jid), dels=_woPdfDels(); let ch=false;
-    for(const f of local){ const fid=f.fid||String(f.key).split('|')[1];
-      if(cloud[fid]) continue;
-      if(f.up){ await _woIdbReq('readwrite',s=>s.delete(f.key),'files').catch(()=>{}); ch=true; continue; }   // ほかの端末で削除された
-      if(!f.fid){ f.fid=fid; }
-      if((f.size||0)<=WO_PDF_SHARE_MAX){ const blob=await _woFileBlob(f.key).catch(()=>null); if(blob){ const {key,...meta}=f; _woPdfUp(jid,f.key,meta,await blob.arrayBuffer()); } }   // まだ共有していないPDF（前からこの端末にあったPDFなど）
-    }
-    for(const fid of Object.keys(cloud)){ const c=cloud[fid];
-      if(dels[fid]||local.some(f=>(f.fid||String(f.key).split('|')[1])===fid)) continue;
-      const parts=[]; for(let i=0;i<c.n;i++){ if(c.c[i]==null){ parts.length=0; break; } parts.push(c.c[i]); } if(!parts.length) continue;   // まだ全部届いていない
-      try{ await _woFileStore(jid,fid,{name:c.name||'parts.pdf',size:c.size||0,at:c.fat||new Date().toISOString(),fid,up:true,n:c.n},_b642ab(parts.join(''))); ch=true; }catch(e){ console.warn('PDFの保存',e); }
-    }
-    if(ch&&WO_CUR===jid){ WO_FILES_FOR=null; woRenderFiles(); }
-  }catch(e){ console.warn('PDFの共有を合わせる',e); }
+    // 前からこの端末に入っていたPDF：共有に全部入っていれば端末から消す。まだ共有していない8MBまでのPDFは、共有してから消す
+    const rows=await _woIdbReq('readonly',s=>s.getAllKeys(_woFileRange(jid)),'files').catch(()=>[]);
+    if(rows.length){ const local=(await woFilesList(jid)).filter(f=>!f.cloud);
+      for(const f of local){ const fid=f.fid||String(f.key).split('|')[1];
+        if(_woFcDone(cloud[fid])||f.up){ await _woIdbReq('readwrite',s=>s.delete(f.key),'files').catch(()=>{}); continue; }
+        if((f.size||0)<=WO_PDF_SHARE_MAX){ const blob=await _woFileBlob(f.key).catch(()=>null); if(blob){ const {key,...meta}=f; meta.fid=fid; if(await _woPdfUp(jid,null,meta,await blob.arrayBuffer())) await _woIdbReq('readwrite',s=>s.delete(f.key),'files').catch(()=>{}); } }
+      } }
+    if(WO_CUR===jid){ WO_FILES_FOR=null; woRenderFiles(); }
+  }catch(e){ console.warn('部品伝票の共有を合わせる',e); }
   finally{ _WO_PDF_SYNC=null; if(_WO_PDF_NEXT){ const [a,b]=_WO_PDF_NEXT; _WO_PDF_NEXT=null; _woPdfSync(a,b); } }
 }
 async function _woFileBlob(key){
+  if(String(key).startsWith('c|')){ const fid=String(key).slice(2), c=WO_FCLOUD.f[fid]; if(!_woFcDone(c)) return null;   // 12/3：共有の伝票（メモリーから作る）
+    const parts=[]; for(let i=0;i<c.n;i++) parts.push(c.c[i]); return new Blob([_b642ab(parts.join(''))],{type:_woFileMime(c.name)}); }
   const v=await _woIdbReq('readonly',s=>s.get(key),'files'); if(!v) return null;
   const buf=v.plain?v.ct:await _decBytes(SEC.key,v.iv,v.ct);
-  return new Blob([buf],{type:'application/pdf'});
+  let nm=''; try{ const m=v.plain?v.meta:await _dec(SEC.key,v.meta); nm=m&&m.name||''; }catch(e){}
+  return new Blob([buf],{type:_woFileMime(nm)});
 }
 async function woFileOpen(key){
   const f=WO_FILES.find(x=>x.key===key); const blob=await _woFileBlob(key).catch(()=>null);
-  if(!blob){ toast('PDFを開けませんでした',5000); return; }
+  if(!blob){ toast('部品伝票を開けませんでした',5000); return; }
   if(_woPdfInApp()){ try{ await woPdfView(blob,(f&&f.name)||'parts.pdf'); return; }catch(e){ console.warn('PDFをその場で表示',e); } }   // スマホ・タブレット：ダウンロードせずにその場で見る（11/25）
   const url=URL.createObjectURL(blob); setTimeout(()=>URL.revokeObjectURL(url),120000);
   const w=window.open(url,'_blank');
   if(!w){ // ホーム画面アプリで新しい画面を開けないとき：共有シートで開く
-    const file=new File([blob],(f&&f.name)||'parts.pdf',{type:'application/pdf'});
+    const file=new File([blob],(f&&f.name)||'parts.pdf',{type:blob.type});
     if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); }catch(e){} }
     else { const a=document.createElement('a'); a.href=url; a.download=file.name; document.body.appendChild(a); a.click(); a.remove(); }
   }
@@ -2930,6 +2950,13 @@ function _woPdfLib(){
 }
 const WPV={doc:null,zoom:1,blob:null,name:'',tok:0};
 async function woPdfView(blob,name){
+  if(/^image\//.test(blob.type)){   // 12/3：写真の部品伝票
+    woPdfClose(); WPV.doc=null; WPV.img=URL.createObjectURL(blob); WPV.zoom=1; WPV.blob=blob; WPV.name=name;
+    const ov=document.createElement('div'); ov.id='wo-pdfv';
+    ov.innerHTML=`<div class="pv-bar"><b>🧾 ${esc(name)}</b><button type="button" class="btn" onclick="woPdfZoom(-1)">－</button><button type="button" class="btn" onclick="woPdfZoom(1)">＋</button>
+      <button type="button" class="btn" onclick="woPdfSave()">保存・共有</button><button type="button" class="btn pv-x" onclick="woPdfClose()">✕ 閉じる</button></div><div class="pv-body" id="wo-pdfv-body"></div>`;
+    document.body.appendChild(ov); document.body.style.overflow='hidden'; history.pushState({wpv:1},''); await _woPdfPaint(); return;
+  }
   _busy('PDFを開いています…');
   let lib; try{ lib=await _woPdfLib(); }finally{ _busy(null); }
   const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),cMapUrl:WO_PDFJS+'../cmaps/',cMapPacked:true,standardFontDataUrl:WO_PDFJS+'../standard_fonts/'}).promise;
@@ -2944,8 +2971,9 @@ async function woPdfView(blob,name){
   await _woPdfPaint();
 }
 async function _woPdfPaint(){
-  const body=document.getElementById('wo-pdfv-body'); if(!body||!WPV.doc) return;
+  const body=document.getElementById('wo-pdfv-body'); if(!body||!(WPV.doc||WPV.img)) return;
   const tok=++WPV.tok; body.innerHTML='';
+  if(WPV.img){ const W=Math.max(200,body.clientWidth-16)*WPV.zoom; body.innerHTML=`<img src="${WPV.img}" alt="" style="width:${Math.floor(W)}px;height:auto;display:block;margin:0 auto">`; return; }
   const W=Math.max(200,body.clientWidth-16)*WPV.zoom, dpr=Math.min(window.devicePixelRatio||1,2.5);
   for(let i=1;i<=WPV.doc.numPages;i++){
     const pg=await WPV.doc.getPage(i); if(tok!==WPV.tok) return;
@@ -2958,21 +2986,22 @@ async function _woPdfPaint(){
 }
 function woPdfZoom(d){ const z=[1,1.5,2,3]; let i=z.indexOf(WPV.zoom); i=Math.max(0,Math.min(z.length-1,(i<0?0:i)+d)); if(z[i]===WPV.zoom) return; WPV.zoom=z[i]; _woPdfPaint(); }
 async function woPdfSave(){
-  if(!WPV.blob) return; const file=new File([WPV.blob],WPV.name||'parts.pdf',{type:'application/pdf'});
+  if(!WPV.blob) return; const file=new File([WPV.blob],WPV.name||'parts.pdf',{type:WPV.blob.type||'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); }catch(e){} return; }
   const url=URL.createObjectURL(WPV.blob); const a=document.createElement('a'); a.href=url; a.download=file.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
 }
 function woPdfClose(fromPop){
   const ov=document.getElementById('wo-pdfv'); WPV.tok++;
-  if(WPV.doc){ try{ WPV.doc.destroy(); }catch(e){} } WPV.doc=null; WPV.blob=null;
+  if(WPV.doc){ try{ WPV.doc.destroy(); }catch(e){} } WPV.doc=null; WPV.blob=null; if(WPV.img){ URL.revokeObjectURL(WPV.img); WPV.img=null; }
   if(ov){ ov.remove(); document.body.style.overflow=''; if(!fromPop&&history.state&&history.state.wpv) history.back(); }
 }
 window.addEventListener('popstate',()=>{ if(document.getElementById('wo-pdfv')) woPdfClose(true); });   // 戻る操作（Androidの戻るボタンなど）で閉じる
 async function woFileDel(key){
   const f=WO_FILES.find(x=>x.key===key);
-  if(!await askConfirm(`このPDFを削除しますか？
+  if(!await askConfirm(`この部品伝票を削除しますか？（チームの全端末から消えます）
 ${f?f.name:''}`)) return;
-  await _woIdbReq('readwrite',s=>s.delete(key),'files').catch(()=>{});
+  if(!String(key).startsWith('c|')) await _woIdbReq('readwrite',s=>s.delete(key),'files').catch(()=>{});
+  else { const fid=String(key).slice(2); delete WO_FCLOUD.f[fid]; }
   const j=_woCurJob(), fid=f&&(f.fid||String(f.key).split('|')[1]); if(j&&fid){ _woPdfDelMark(fid); _woPdfDelCloud(j.id,fid,f.n||Math.ceil((f.size||1)*4/3/WO_PDF_CH)+1); }   // チームの全端末から消す
   WO_FILES_FOR=null; woRenderFiles();
 }
@@ -2982,7 +3011,7 @@ async function woRenderFiles(){
   const j=_woCurJob(); const el=document.getElementById('wo-files'); if(!j||!el) return;
   if(WO_FILES_FOR!==j.id){ WO_FILES_FOR=j.id; WO_FILES=await woFilesList(j.id); if(WO_CUR!==j.id) return; }
   const el2=document.getElementById('wo-files'); if(!el2) return;
-  el2.innerHTML=WO_FILES.length?WO_FILES.map(f=>`<div class="wo-file"><button type="button" class="wo-file-n" onclick="woFileOpen('${f.key}')">📄 ${esc(f.name)}<small>${_woSize(f.size)}・${_woMD((f.at||'').slice(0,10))}</small></button><button type="button" class="row-del" onclick="woFileDel('${f.key}')" aria-label="削除">✕</button></div>`).join(''):'<div class="sg-note" style="margin:0">添付はありません</div>';
+  el2.innerHTML=WO_FILES.length?WO_FILES.map(f=>`<div class="wo-file"><button type="button" class="wo-file-n" onclick="woFileOpen('${f.key}')">${_woFileIsImg(f.name)?'🧾':'📄'} ${esc(f.name)}<small>${_woSize(f.size)}・${_woMD((f.at||'').slice(0,10))}</small></button><button type="button" class="row-del" onclick="woFileDel('${f.key}')" aria-label="削除">✕</button></div>`).join(''):'<div class="sg-note" style="margin:0">添付はありません</div>';
 }
 
 // ── 作業指示を作る ──
@@ -3434,7 +3463,7 @@ function _woPhUp(jid,p){
     .catch(e=>{ if(/permission/.test(String(e&&e.code))&&!WOPH.warned){ WOPH.warned=true; toast('写真を共有できませんでした（Firestoreのルールに photos を追加してください）',8000); } });
 }
 function _woPhDelCloud(jid,pid,n){ if(!_woCloudOk()) return; const {fs}=CLOUD.fb; fs.deleteDoc(fs.doc(CLOUD.db,'photos',_woPhKey(jid,pid))).catch(e=>{ console.warn('写真の削除',e); if((n||0)<3) setTimeout(()=>_woPhDelCloud(jid,pid,(n||0)+1),5000*((n||0)+1)); else toast('写真を共有から消せませんでした（電波を確認してください）。次に開いたときにもう一度消します',7000); }); }
-function _woPhStop(){ if(WOPH.unsub){ try{ WOPH.unsub(); }catch(e){} } WOPH.unsub=null; WOPH.jid=null; }
+function _woPhStop(){ if(WOPH.unsub){ try{ WOPH.unsub(); }catch(e){} } WOPH.unsub=null; WOPH.jid=null; WO_FCLOUD.jid=null; WO_FCLOUD.f={}; }   // 12/3：部品伝票もメモリーから消す
 // 開いた作業指示の写真を共有と合わせる（ほかの端末で追加・削除・メモの変更も反映）
 function _woPhWatch(jid){
   if(WOPH.jid===jid) return; _woPhStop(); if(!_woCloudOk()) return;
@@ -3498,6 +3527,7 @@ function _woDropInit(){
     { const z=e.target&&e.target.closest&&e.target.closest('.wo-shk-drop'); document.querySelectorAll('.wo-shk-drop.on').forEach(x=>x.classList.remove('on'));
       if(z){ const f=files.find(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name)); if(!f){ toast('車検証の写真（画像）を入れてください'); return; } await woReadQRFile({files:[f],value:''}); return; } }   // 11/27：車検証の欄に落とした写真は、写真には入れずにQRを読む
     const img=files.filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp|gif)$/i.test(f.name)), pdf=files.filter(f=>/pdf$/i.test(f.type)||/\.pdf$/i.test(f.name));
+    if(e.target&&e.target.closest&&e.target.closest('.wo-slip-drop')){ if(img.length||pdf.length) await woFileAdd({files:[...pdf,...img],value:''}); else toast('PDFか写真を入れてください'); return; }   // 12/3：部品伝票の欄に落とした写真は伝票へ
     if(!img.length&&!pdf.length){ toast('写真かPDFを入れてください'); return; }
     if(img.length) await woPhotoAdd({files:img,value:''});
     if(pdf.length) await woFileAdd({files:pdf,value:''});
@@ -4928,9 +4958,9 @@ function _woRenderDetail(box){
       ${(j.suppliers||[]).includes('その他')?`<input style="margin-top:8px" value="${v('supplierOther')}" placeholder="発注元の名前" oninput="woSet('supplierOther',this.value)">`:''}
     </div>
   </div>
-  <div class="wo-sub">部品発注のPDF <span>（チームで共有・1件8MBまで・複数選べます・画面にドラッグでも追加できます）</span></div>
-  <div id="wo-files"></div>
-  <label class="btn btn-add" style="cursor:pointer">📎 PDFを添付<input type="file" accept="application/pdf,.pdf" multiple style="display:none" onchange="woFileAdd(this)"></label>
+  <div class="wo-sub">部品伝票（PDF・写真） <span>（チームで共有・端末には残しません・1件8MBまで・複数選べます・この欄にドラッグでも入ります）</span></div>
+  <div id="wo-files" class="wo-slip-drop"></div>
+  <div class="wo-row wo-slip-drop"><label class="btn btn-add" style="cursor:pointer;flex:1">📎 PDF・写真を添付<input type="file" accept="application/pdf,.pdf,image/*" multiple style="display:none" onchange="woFileAdd(this)"></label><label class="btn btn-add" style="cursor:pointer;flex:1">📷 伝票を撮る<input type="file" accept="image/*" capture="environment" style="display:none" onchange="woFileAdd(this)"></label></div>
   <div class="wo-sec" data-sec="note"><span class="bar"></span>注意事項</div>
   <div class="field"><textarea rows="3" placeholder="例：左Fドアはプレスラインに注意／車内に私物あり／ドラレコ配線あり" oninput="woSet('caution',this.value)">${v('caution')}</textarea></div>
   ${_phTop?'':_phHtml}
