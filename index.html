@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="bd94c0e52f">
+<meta name="ark-ver" content="287d4a3e54">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -1295,25 +1295,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
 }
 </style>
 <style id="yd-1202">
-/* 12/2：配置図の操作感
-   ・配置図は自分の枠の中でスクロール（縦・横）。未配置の車両・駒の欄は配置図のすぐ下に付けて、いっしょに1画面に収める（ずれない）
-   ・＋－で配置図を大きくできる（端末ごとに覚える）。駒が大きくなり、文字が見切れにくい */
-.yd-canvas{width:calc(100% * var(--ydz,1));min-width:calc(760px * var(--ydz,1));}
-@media(min-width:900px){ .yd-canvas{max-width:calc(980px * var(--ydz,1));} }
-@media(max-width:700px){ .yd-canvas{min-width:0;width:calc(100% * var(--ydz,1));} }
-#tab-yard .yd-scroll{overscroll-behavior:contain;}
-.yd-sp.one>.yd-car>*{flex-shrink:0;}   /* 行が縮んで重ならないように（はみ出す分は文字を小さくして収める：_ydFit） */
-.yd-zm{display:inline-flex;align-items:center;gap:4px;margin-left:10px;}
-.yd-zm button{width:34px;height:30px;border-radius:8px;border:1px solid var(--border);background:var(--surface2);color:var(--text);font:inherit;font-size:18px;font-weight:900;line-height:1;cursor:pointer;}
-.yd-zm b{min-width:44px;text-align:center;font-size:12px;color:var(--text);}
-#tab-yard .yd-tray,#tab-yard .card .yd-tray{position:static;margin:8px 0 0;padding:0;box-shadow:none;border-top:0;max-height:none;overflow:visible;background:none;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;}
-#tab-yard .yd-tray>.card{min-width:0;}
-#tab-yard .yd-tray .card{margin:0;padding:6px 8px;}
-#tab-yard .yd-tray .card-title{font-size:12px;margin-bottom:4px;}
-#tab-yard .yd-tray .yd-pool{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;min-height:44px;padding:5px;-webkit-overflow-scrolling:touch;}
-#tab-yard .yd-tray .yd-pool>.yd-car{flex:0 0 auto;width:136px;}
-#tab-yard .yd-tray .yd-pool>.sg-note,#tab-yard .yd-tray .yd-pool>.yd-lout{flex:0 0 auto;white-space:nowrap;}
-@media(min-width:761px){ #tab-yard .yd-tray{grid-template-columns:minmax(0,1fr) minmax(0,1fr);} }
+.yd-sp.one>.yd-car>*{flex-shrink:0;}   /* 12/2：駒の中の行が縮んで重ならないように（はみ出す分は文字を小さくして収める：_ydFit） */
 </style>
 </head>
 <body>
@@ -1345,7 +1327,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
       <button class="selbtn rbtn" data-f="before" onclick="woFilter('before')">入庫前</button>
       <button class="selbtn rbtn" data-f="pre" onclick="woFilter('pre')">作業前</button>
       <button class="selbtn rbtn on" data-f="active" onclick="woFilter('active')">作業中</button>
-      <button class="selbtn rbtn" data-f="done" onclick="woFilter('done')">完成・納車待ち</button>
+      <button class="selbtn rbtn" data-f="done" onclick="woFilter('done')">洗車・納車待ち</button>
       <button class="selbtn rbtn" data-f="archived" onclick="woFilter('archived')">納車済</button>
       <button class="selbtn rbtn" data-f="all" onclick="woFilter('all')">すべて</button>
       <button type="button" class="selbtn rbtn wo-loanf" id="wo-loanf" onclick="woLoanFilter()">🔑 代車・レンタカー貸出中</button>
@@ -1405,8 +1387,10 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
     </div>
   </div>
   <div class="card">
-    <div class="card-title" id="yd-maptitle"><span class="bar"></span>工場内の車両配置 <span class="yd-zm"><button type="button" onclick="ydZoom(-1)" aria-label="小さく">－</button><b id="yd-zv">100%</b><button type="button" onclick="ydZoom(1)" aria-label="大きく">＋</button></span><span id="yd-date" style="margin-left:auto;font-weight:600"></span></div>
+    <div class="card-title"><span class="bar"></span>工場内の車両配置 <span id="yd-date" style="margin-left:auto;font-weight:600"></span></div>
     <div class="yd-scroll"><div class="yd-canvas" id="yd-canvas"></div></div>
+    <div class="yd-legend" id="yd-legend" style="margin-top:10px"></div>
+  </div>
   <div class="yd-tray">
   <div class="card" id="yd-poolcard">
     <div class="card-title yd-foldh" onclick="ydFold('pool')"><span class="bar"></span>未配置の車両<span class="yd-fn" id="yd-pool-n"></span><span class="yd-fhint">（置き場所へスワイプ、またはタップして選ぶ）</span><span class="yd-fbtn"></span></div>
@@ -1415,8 +1399,6 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   <div class="card" id="yd-lpoolcard">
     <div class="card-title yd-foldh" onclick="ydFold('lpool')"><span class="bar"></span>駒<span class="yd-fn" id="yd-lpool-n"></span><span class="yd-fhint">（待機中の代車・レンタカー・その他車両）置き場所へスワイプ</span><span class="yd-fbtn"></span></div>
     <div class="yd-pool" id="yd-lpool"></div>
-  </div>
-    <div class="yd-legend" id="yd-legend" style="margin-top:10px"></div>
   </div>
   </div>
 </div>
@@ -1951,7 +1933,7 @@ function woSetSort(v){ WO_SORT=v; try{ localStorage.setItem('wo-sort',v); }catch
 function _woCatRank(j){ let c=[]; try{ c=ydCats(j)||[]; }catch(e){} let r=WO_CAT_ORDER.length-1; for(const x of c){ const i=WO_CAT_ORDER.indexOf(x); if(i>=0&&i<r) r=i; } return r; }
 // 配置図の表示（区分・段階）で並べる：区分（鈑金→整備→車検→その他）、その中で段階（前→途中→完成）
 function _woPrimCat(j){ return WO_CAT_ORDER[_woCatRank(j)]||'その他'; }
-// 12/2：残りが OBD点検・洗車（完成検査）だけの車は「洗車待ち」（配置図・作業指示）。一覧では「完成・納車待ち」に入れる
+// 12/2：残りが OBD点検・洗車（完成検査）だけの車は「洗車待ち」（配置図・作業指示）。一覧では「洗車・納車待ち」に入れる
 function _woWashWait(j){ if(!j||j.archived||j.partsOnly||!j.steps) return false; const left=WO_STEPS.filter(s=>{ const st=j.steps[s.k]; return st&&st.need&&!st.done; }); return left.length>0&&left.every(s=>s.k==='obd'||s.k==='kensa'); }
 function _woStageRank(j){ const c=_woPrimCat(j); if(c==='その他') return 0; if(_woWashWait(j)) return 1.5; try{ const i=['前','途中','完成'].indexOf(_ydStageOf(j,c).stage); return i<0?0:i; }catch(e){ return 0; } }
 function _woGrpName(j){ const c=_woPrimCat(j); if(c==='その他') return 'その他'; if(_woWashWait(j)) return '洗車待ち'; return c+'・'+(['前','途中','完成'][_woStageRank(j)]); }
@@ -1961,7 +1943,7 @@ function _woCmpNew(a,b){ const x=_woInKey(a), y=_woInKey(b); return x<y?1:x>y?-1
 function _woSheetPos(j){ const raw=(typeof LB!=='undefined'&&LB.sheetRaw)||[]; if(!raw.length) return null; const x=_woSheetMatch(j); if(!x) return null; const I=_woSheetIdx(raw); return I.pos?{i:I.pos.get(x),tab:x.tab||''}:null; }
 function _woCmpSheet(a,b){ const x=_woSheetPos(a), y=_woSheetPos(b); if(x&&y) return x.i-y.i; if(x) return -1; if(y) return 1; return -_woCmpNew(a,b); }   // 表にない車（手打ち・部品単品など）は最後に、入庫が古い順
 // ── 工程の並び（11/9）：車が今どの工程にいるかで分ける ──
-//  入庫前 → 作業前 → 各工程の「待ち」→「作業中」（工程の順）→ 完成・納車待ち → 納車済。同じ所の中は納車予定が近い順
+//  入庫前 → 作業前 → 各工程の「待ち」→「作業中」（工程の順）→ 洗車・納車待ち → 納車済。同じ所の中は納車予定が近い順
 //  ・作業中＝その工程の開始日が入っている（まだ完了していない）
 //  ・待ち＝前の工程が完了して、次の工程がまだ始まっていない（例：鈑金・取替 完了 → 塗装待ち）
 function _woStepName(j,s){ return s.k==='seibi'&&_woSeibiAs(j)?_woSeibiAs(j):s.n; }
@@ -1970,7 +1952,7 @@ function _woPos(j){
   if(j.partsOnly) return {r:8500,g:'部品単品'};
   if(woIsBefore(j)) return {r:0,g:'入庫前'};
   const i=WO_STEPS.findIndex(s=>{ const st=j.steps&&j.steps[s.k]; return st&&st.need&&!st.done; });
-  if(i<0) return {r:8000,g:'完成・納車待ち'};
+  if(i<0) return {r:8000,g:'洗車・納車待ち'};
   if(_woWashWait(j)&&!(j.steps.kensa&&j.steps.kensa.date)) return {r:7900,g:'洗車待ち'};
   const s=WO_STEPS[i], st=j.steps[s.k]||{}, nm=_woStepName(j,s);
   if(st.date) return {r:100+i*10+5,g:`${nm} 作業中`};
@@ -2088,7 +2070,7 @@ function woNext(j){
 function _woStages(j){ try{ const cats=ydCats(j); if(!cats.length||cats[0]==='その他') return null; return cats.map(c=>_ydStageOf(j,c).stage); }catch(e){ return null; } }
 function woState(j){
   if(j.archived) return 'archived';
-  if(_woWashWait(j)) return 'done';   // 12/2：洗車待ちは「完成・納車待ち」に入れる
+  if(_woWashWait(j)) return 'done';   // 12/2：洗車待ちは「洗車・納車待ち」に入れる
   const st=_woStages(j);
   if(st) return st.every(x=>x==='完成')?'done':'active';
   return woNext(j)?'active':'done';
@@ -4736,7 +4718,7 @@ function _woRenderList(){
   { const pb=document.querySelector('#wo-filter [data-f="pre"]'); if(pb){ const n=JOBS.filter(woIsPre).length; pb.textContent=n?`作業前 ${n}`:'作業前'; } }
   { const bb=document.querySelector('#wo-filter [data-f="before"]'); if(bb){ const n=JOBS.filter(woIsBefore).length; bb.textContent=n?`入庫前 ${n}`:'入庫前'; } }
   // 11/27：作業中・完成待ちにも台数を出す
-  { const f0=WO_FILTER; [['active','作業中'],['done','完成・納車待ち']].forEach(([f,lab])=>{ const b=document.querySelector(`#wo-filter [data-f="${f}"]`); if(!b) return; WO_FILTER=f; let n=0; try{ n=JOBS.filter(j=>!j.archived&&!j.deleted&&_woInFilter(j)).length; }finally{ WO_FILTER=f0; } b.textContent=n?`${lab} ${n}`:lab; }); }
+  { const f0=WO_FILTER; [['active','作業中'],['done','洗車・納車待ち']].forEach(([f,lab])=>{ const b=document.querySelector(`#wo-filter [data-f="${f}"]`); if(!b) return; WO_FILTER=f; let n=0; try{ n=JOBS.filter(j=>!j.archived&&!j.deleted&&_woInFilter(j)).length; }finally{ WO_FILTER=f0; } b.textContent=n?`${lab} ${n}`:lab; }); }
   const lf=document.getElementById('wo-loanf'); if(lf){ const n=JOBS.filter(j=>{ const L=woLoanerInfo(j); return L&&L.now; }).length; lf.classList.toggle('on',WO_LOANF); lf.innerHTML=`🔑 代車・レンタカー貸出中 ${n}台`; }
   const _mob=window.innerWidth<900, _qd=/^\d{2,4}$/.test(q)?q:'';
   const _hit=j=>!q||[j.plate,j.car,j.color,j.chassis,_mob?_woSheetName(j):''].join('').normalize('NFKC').toLowerCase().replace(/\s/g,'').includes(q)||(_qd&&String(j.plate||'').normalize('NFKC').replace(/\D/g,'').endsWith(_qd));
@@ -5373,7 +5355,7 @@ function _ydFit(){
     while(cOver()&&g++<12){ let ch=false; els.forEach(e=>{ const f=parseFloat(getComputedStyle(e).fontSize)||10; if(f>6){ e.style.fontSize=Math.max(6,f-0.5)+'px'; ch=true; } }); if(!ch) break; }
   });
 }
-let _ydFitT=0; window.addEventListener('resize',()=>{ clearTimeout(_ydFitT); _ydFitT=setTimeout(()=>{ try{ _ydSizeCanvas(); _ydLayout(); _ydFit(); }catch(e){} },200); });
+let _ydFitT=0; window.addEventListener('resize',()=>{ clearTimeout(_ydFitT); _ydFitT=setTimeout(()=>{ try{ _ydSizeCanvas(); _ydFit(); }catch(e){} },200); });
 // 狭い枠用の短い表示（例：鈑前／整途中／鈑・整）
 function _ydShortLabel(j){ const st=ydState(j); if(st.cats[0]==='その他') return 'その他'; if(st.wash) return '洗車待ち'; return st.parts.map(p=>p.cat.slice(0,1)+(st.parts.length>1?'':p.stage)).join('・'); }
 // 依頼元（同じ車種を見分けるため）。系列の色で、短い名前を出す
@@ -5414,7 +5396,7 @@ function ydPieceMemo(n,v){ YARD.pmemo=YARD.pmemo||{}; if(v) YARD.pmemo[n]=v; els
 // 11/25：縦の画面（幅760px以下）で、未配置の車両・駒の欄を畳む。畳んだかどうかはこの端末に覚える
 let YD_FOLD={}; try{ YD_FOLD=JSON.parse(localStorage.getItem('yd-fold')||'{}')||{}; }catch(e){ YD_FOLD={}; }
 function _ydFoldPaint(){ [['pool','yd-poolcard'],['lpool','yd-lpoolcard']].forEach(([k,id])=>{ const c=document.getElementById(id); if(c) c.classList.toggle('fold',!!YD_FOLD[k]); }); }
-function ydFold(k){ if(window.innerWidth>760) return; YD_FOLD[k]=!YD_FOLD[k]; try{ localStorage.setItem('yd-fold',JSON.stringify(YD_FOLD)); }catch(e){} _ydFoldPaint(); _ydLayout(); }
+function ydFold(k){ if(window.innerWidth>760) return; YD_FOLD[k]=!YD_FOLD[k]; try{ localStorage.setItem('yd-fold',JSON.stringify(YD_FOLD)); }catch(e){} _ydFoldPaint(); }
 function ydRender(){
   // 車を指で動かしている最中は描き直さない（描き直すと、指の下の車が入れ替わって、離しても置けない・固まることがある。11/7）
   if(YD.cd){ YD._rpend=true; return; }
@@ -5454,34 +5436,9 @@ function ydRender(){
   const lg=document.getElementById('yd-legend');
   if(lg) lg.innerHTML=YD_CATS.filter(c=>c!=='その他').map(c=>`<span class="yd-lg">${YD_STAGES.map(t=>`<span class="wo-chip" style="--sc:${YD_PAL[c][t][0]};color:${YD_PAL[c][t][1]}">${c}${t}</span>`).join('')}</span>`).join('')+`<span class="wo-chip" style="--sc:#7dd3fc;color:#111">洗車待ち</span><span class="wo-chip" style="--sc:${YD_OTHER[0]}">その他</span><span style="margin-left:6px">点線＝部品待ち／赤枠＝納期遅れ／車をタップすると区分・段階を変えられます</span>`;
   _ydRenderBar(); if(YD.edit) _ydRenderEditForm(); _ydCarDrag();
-  _ydZoomPaint(); _ydSizeCanvas(); _ydLayout(); requestAnimationFrame(_ydFit);
+  _ydSizeCanvas(); requestAnimationFrame(_ydFit);
 }
 // 12/2：配置図の拡大（＋－）。端末ごとに覚える。最初はスマホ 175%・タブレット 125%・パソコン 100%
-// 12/3：最初は「全体」＝配置図ぜんぶが1画面に入る大きさ（スクロールなしで一目で見渡せる）。＋で拡大、－で全体に戻る
-const YD_ZL=[0,1,1.25,1.5,1.75,2,2.5];   // 0＝全体
-function _ydZ(){ let z=NaN; try{ z=parseFloat(localStorage.getItem('yd-zoom2')); }catch(e){} if(!YD_ZL.includes(z)) z=0; return z; }
-function _ydZoomPaint(){ const cv=document.getElementById('yd-canvas'); if(!cv) return; const z=_ydZ(); cv.style.setProperty('--ydz',z||1); const v=document.getElementById('yd-zv'); if(v) v.textContent=z?Math.round(z*100)+'%':'全体'; }
-function ydZoom(d){ const sc=document.querySelector('#tab-yard .yd-scroll'); const z0=_ydZ(); const i=Math.max(0,Math.min(YD_ZL.length-1,YD_ZL.indexOf(z0)+d)); const z=YD_ZL[i]; if(z===z0) return;
-  const cx=sc?(sc.scrollLeft+sc.clientWidth/2)/sc.scrollWidth:0, cy=sc?(sc.scrollTop+sc.clientHeight/2)/sc.scrollHeight:0;
-  try{ localStorage.setItem('yd-zoom2',String(z)); }catch(e){} _ydZoomPaint(); _ydSizeCanvas(); _ydLayout();
-  if(sc){ sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2; sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2; }
-  requestAnimationFrame(_ydFit); }
-// 12/2：配置図の枠の高さ＝画面の高さから、見出し・未配置の車両と駒の欄・下のボタンを引いた分（配置図と下の欄が1画面に収まる）
-function _ydLayout(){
-  const sc=document.querySelector('#tab-yard .yd-scroll'); if(!sc||!sc.offsetParent) return;
-  const tray=document.querySelector('#tab-yard .yd-tray'), nav=document.getElementById('mnav'), tt=document.getElementById('yd-maptitle');
-  const navH=nav&&getComputedStyle(nav).display!=='none'?nav.offsetHeight:0;
-  const h=Math.max(200,window.innerHeight-navH-(tray?tray.offsetHeight+8:0)-(tt?tt.offsetHeight:30)-40);
-  sc.style.maxHeight=h+'px';
-  const cv=document.getElementById('yd-canvas'); if(!cv) return;
-  if(_ydZ()===0){   // 全体：高さにも幅にも収まる大きさにする
-    const m=String(cv.style.aspectRatio||'').split('/').map(x=>parseFloat(x)); const r=m.length>1&&m[0]>0&&m[1]>0?m[1]/m[0]:34/24;
-    const w=Math.max(200,Math.min(sc.clientWidth,Math.floor((h-4)/r)));
-    cv.style.width=w+'px'; cv.style.minWidth='0'; cv.style.maxWidth='none'; cv.style.marginLeft=cv.style.marginRight='auto';
-  } else { cv.style.width=cv.style.minWidth=cv.style.maxWidth=''; }
-}
-// 配置図の画面を開いたとき：配置図の見出しを画面の上に合わせる（上のボタンは上へスクロールすると出る）
-function _ydSnap(){ const tt=document.getElementById('yd-maptitle'); if(!tt||!tt.offsetParent) return; const y=tt.getBoundingClientRect().top+scrollY-6; if(Math.abs(scrollY-y)>4) window.scrollTo(0,y); }
 // 10) 配置図の高さ：いちばん下の置き場所までにする（下の空いた行は出さない）。配置を直しているときは全部（24行）出す
 function _ydRowsNow(){ if(YD.edit) return YD_ROWS; const b=Math.max(0,...YARD.spaces.map(s=>(+s.y||0)+(+s.h||0))); return Math.min(YD_ROWS,Math.max(4,Math.ceil(b))); }
 function _ydSizeCanvas(){ const cv=document.getElementById('yd-canvas'); if(!cv) return; const R=_ydRowsNow();
@@ -5655,7 +5612,7 @@ function _ydCarDrag(){
     d.ghost.style.transform=`translate(${e.clientX-d.ox}px,${e.clientY-d.oy}px)`;
     clear(); const t=target(e.clientX,e.clientY); if(t) t.classList.add('hover');
     // 端に近づいたら自動でスクロール
-    const sc=document.querySelector('#tab-yard .yd-scroll'); if(sc){ const r=sc.getBoundingClientRect(); if(e.clientX<r.left+36) sc.scrollLeft-=14; else if(e.clientX>r.right-36) sc.scrollLeft+=14; if(e.clientX>r.left&&e.clientX<r.right){ if(e.clientY>r.top&&e.clientY<r.top+40) sc.scrollTop-=14; else if(e.clientY<r.bottom&&e.clientY>r.bottom-40) sc.scrollTop+=14; } }
+    const sc=document.querySelector('#tab-yard .yd-scroll'); if(sc){ const r=sc.getBoundingClientRect(); if(e.clientX<r.left+36) sc.scrollLeft-=14; else if(e.clientX>r.right-36) sc.scrollLeft+=14; }
     if(e.clientY<56) window.scrollBy(0,-14); else if(e.clientY>window.innerHeight-56) window.scrollBy(0,14);
   },{passive:false});
   const end=e=>{
@@ -5952,7 +5909,6 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
     const el=document.getElementById('tab-'+btn.dataset.tab); if(el) el.classList.add('active');
     if(btn.dataset.tab==='settings') renderSettings(); else woRenderAll();
-    if(btn.dataset.tab==='yard') setTimeout(()=>{ try{ _ydLayout(); _ydSnap(); }catch(e){} },60);   // 12/2
   });
 });
 _ydLoadLocal();

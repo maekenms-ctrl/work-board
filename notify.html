@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="b67e9ed3a2">
+<meta name="ark-ver" content="8d934c19ac">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -635,7 +635,7 @@ function renderToday(){
   if(late.length){ h += sec('⏰ 納期遅れ', late.length); late.forEach(j=>{ h += row(j, md(j.dueDate), '#d93025', `<span class="late">${esc(stepNext(j).n)}</span>`); }); }
   h += sec('📅 今日が納期', due.length); due.forEach(j=>{ const n=stepNext(j); h += row(j, n?n.n:'完成', n?n.c:DONE_C); });
   if(!due.length) h += `<div class="d" style="padding:4px 10px;color:var(--sub)">なし</div>`;
-  h += sec('🚗 完成・納車待ち', ready.length); ready.forEach(j=>{ h += row(j, '完成', DONE_C, j.dueDate?`<span class="d">${md(j.dueDate)}</span>`:''); });
+  h += sec('🚗 洗車・納車待ち', ready.length); ready.forEach(j=>{ h += row(j, '完成', DONE_C, j.dueDate?`<span class="d">${md(j.dueDate)}</span>`:''); });
   if(parts.length){ h += sec('📦 部品待ち', parts.length); parts.forEach(j=>{ const w=(j.parts||[]).filter(p=>p.status==='未発注'||p.status==='発注済'); h += row(j, w[0].status, w[0].status==='未発注'?'#d93025':'#f29900', `<span class="d">${esc(w.map(p=>p.name).join('・'))}</span>`); }); }
   h += `<div class="sec">🔧 工程ごとの台数<span class="n">作業中 ${jobs.length-ready.length}台</span></div>`;
   byStep.forEach(({s,js})=>{ h += `<div class="row" style="cursor:default"><span class="pill" style="background:${s.c}">${esc(s.n)}</span><span class="x">${js.map(carLabel).map(esc).join('、')}</span><b>${js.length}</b></div>`; });
