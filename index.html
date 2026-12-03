@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="287d4a3e54">
+<meta name="ark-ver" content="fb07787b5f">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -5670,7 +5670,8 @@ ${act.map(j=>{ const n=woNext(j); return `<tr><td>${esc(ids.has(j.slot)?_woSlotF
 function _sheetDate(v){
   v=String(v||'').normalize('NFKC').trim(); if(!v) return '';
   let m=v.match(/^(\d{4})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/); if(m) return _ymd(new Date(+m[1],+m[2]-1,+m[3]));
-  m=v.match(/^(\d{1,2})[\/.月](\d{1,2})/); if(m){ const t=new Date(); let best=null;
+  m=v.match(/^(\d{1,2})[\/月](\d{1,2})/); if(m){   // 12/3：「9.5」「10.5」は時間（9時半）なので日付にしない（「.」区切りの月日は読まない）
+   const t=new Date(); let best=null;
     for(const y of [t.getFullYear()-1,t.getFullYear(),t.getFullYear()+1]){ const d=new Date(y,+m[1]-1,+m[2]); if(!best||Math.abs(d-t)<Math.abs(best-t)) best=d; } return _ymd(best); }
   return '';
 }
