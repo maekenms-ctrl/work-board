@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="fb07787b5f">
+<meta name="ark-ver" content="73a6d3fe3f">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -564,6 +564,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .yd-bar{position:sticky;top:0;z-index:5;display:none;align-items:center;gap:8px;flex-wrap:wrap;background:#111;border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:13px;font-weight:700;}
 .yd-bar.show{display:flex;}
 .yd-bar .btn{min-height:36px;padding:4px 10px;}
+.yd-bar{flex-wrap:nowrap;padding:5px 8px;}
+.yd-bar .btn{white-space:nowrap;flex:0 0 auto;font-size:12px;padding:4px 8px;}
+.yd-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
 .yd-edit{display:none;}
 .yd-edit.show{display:block;}
 .yd-legend{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11px;color:var(--muted);}
@@ -1804,7 +1807,7 @@ function woAimOpen(){
   _woAimP.then(()=>ARK_AIMING.open()).catch(()=>toast('エイミング工数表を読み込めませんでした（電波を確かめてください）',5000));
 }
 const WO_SUP_URL={'HONDAパーツ':'https://biz.honda.co.jp/ipo10/','ヤナセ':'https://www.yanase-autosystems.co.jp/'};   // 11/14：発注元の目印ボタンに付けるリンク（🔗で別タブ）
-const WO_TYPE_COLOR={'鈑金':'#ffb020','鈑金塗装':'#e4ff1a','塗装':'#FF2BD6','ボカシ':'#93c5fd','磨き':'#5ec98f','取替':'#00E5FF','脱着':'#ff5c5c','付属品脱着':'#d4a373','調整':'#a78bfa','エイミング':'#34d399','その他':'#e5e7eb'};
+const WO_TYPE_COLOR={'鈑金':'#ffb020','鈑金塗装':'#e4ff1a','塗装':'#FF2BD6','ボカシ':'#93c5fd','磨き':'#f7b6c8','取替':'#00E5FF','脱着':'#ff5c5c','付属品脱着':'#d4a373','調整':'#a78bfa','エイミング':'#34d399','その他':'#e5e7eb'};
 const WO_PHOTO_MAX=30;   // 11/16：工程ごとに撮るので15→30枚
 // ── 11/16：写真を工程ごとに分ける（作業前・鈑金中・鈑金完成・塗装中・最終完成）──
 //  ・写真ごとの工程は作業指示の phStg（{写真のpid: 工程}）に覚える（photos の項目は増やさない：Firestore のルールに合わせるため）
@@ -5293,7 +5296,7 @@ function ydState(j){
   if(cats[0]==='その他') return {cats,parts:[],bg:YD_OTHER[0],fg:YD_OTHER[1],label:'その他'+(j.yNote?'：'+j.yNote:''),multi:false};
   const parts=cats.map(c=>{ const x=_ydStageOf(j,c); const col=YD_PAL[c][x.stage]; return {cat:c,stage:x.stage,auto:x.auto,bg:col[0],fg:col[1]}; });
   const multi=parts.length>1;
-  if(_woWashWait(j)) return {cats,parts,bg:'#7dd3fc',fg:'#111',label:'洗車待ち',multi:false,wash:true};   // 12/2：残りOBD・洗車だけ
+  if(_woWashWait(j)) return {cats,parts,bg:'#a78bfa',fg:'#111',label:'洗車待ち',multi:false,wash:true};   // 12/2：残りOBD・洗車だけ
   return {cats,parts,bg:_ydBg(parts.map(p=>p.bg)),fg:multi?'#111':parts[0].fg,label:parts.map(p=>p.cat+'・'+p.stage).join('／'),multi};
 }
 function _ydNorm(j){ if(!j.yStages){ j.yStages={}; if(j.yStage&&j.yCat) j.yStages[j.yCat]=j.yStage; } delete j.yStage; if(!Array.isArray(j.yCats)||!j.yCats.length) j.yCats=[j.yCat||'鈑金']; }
@@ -5328,7 +5331,7 @@ function ydStateButtons(j,idp){
   return `<div class="yd-stb"><div class="check-group">${YD_CATS.map(c=>`<button type="button" class="selbtn rbtn${s.cats.includes(c)?' on':''}" onclick="ydSetCat('${j.id}','${c}')">${c}</button>`).join('')}<span class="sg-note" style="margin:0 0 0 4px;align-self:center">鈑金・整備・車検は複数選べます</span></div>
   ${s.cats[0]==='その他'?`<input id="${idp}-note" class="wo-search" style="width:100%;margin-top:6px" value="${esc(j.yNote||'')}" placeholder="コメント（例：お客様引取待ち）" oninput="ydSetNote('${j.id}',this.value)" onblur="ydRender();if(WO_CUR==='${j.id}')woRenderList()">`
    :`<div class="check-group" style="margin-top:6px">${s.parts.map(pt=>YD_STAGES.map(t=>{ const c=YD_PAL[pt.cat][t]; return `<span class="selbtn rbtn yd-stg yd-stg-ro${pt.stage===t?' on':''}" style="--bg:${c[0]};--fg:${c[1]}">${pt.cat}${t}</span>`; }).join('')).join('<i class="yd-stg-sep"></i>')}</div>
-   ${s.wash?'<div style="margin-top:6px;font-weight:900;background:#7dd3fc;color:#111;border-radius:6px;padding:3px 8px;display:inline-block">🧽 洗車待ち（残り OBD点検・洗車）</div>':''}
+   ${s.wash?'<div style="margin-top:6px;font-weight:900;background:#a78bfa;color:#111;border-radius:6px;padding:3px 8px;display:inline-block">🧽 洗車待ち（残り OBD点検・洗車）</div>':''}
    <div class="sg-note" style="margin:4px 0 0">段階は工程から自動：工程・担当で担当を選ぶ（開始日に今日が入る）と「途中」、要の工程がすべて完了すると「完成」</div>`}</div>`;
 }
 // 残り作業の札（OBD・洗車／完成検査が「要」で未完了）
@@ -5434,7 +5437,7 @@ function ydRender(){
   if(fb){ const act=locked?[]:JOBS.filter(woInWork); const n=k=>act.filter(j=>_ydLeft(j).includes(k)).length;
     fb.innerHTML=`<span class="sg-note" style="margin:0">残り作業で探す：</span><button type="button" class="selbtn rbtn${YD.filter==='obd'?' on':''}" onclick="ydFilter('obd')"><i class="b-obd">OBD</i> 未完了 ${n('obd')}台</button><button type="button" class="selbtn rbtn${YD.filter==='wash'?' on':''}" onclick="ydFilter('wash')"><i class="b-wash">洗</i> 洗車・完成検査 未完了 ${n('wash')}台</button>`; }
   const lg=document.getElementById('yd-legend');
-  if(lg) lg.innerHTML=YD_CATS.filter(c=>c!=='その他').map(c=>`<span class="yd-lg">${YD_STAGES.map(t=>`<span class="wo-chip" style="--sc:${YD_PAL[c][t][0]};color:${YD_PAL[c][t][1]}">${c}${t}</span>`).join('')}</span>`).join('')+`<span class="wo-chip" style="--sc:#7dd3fc;color:#111">洗車待ち</span><span class="wo-chip" style="--sc:${YD_OTHER[0]}">その他</span><span style="margin-left:6px">点線＝部品待ち／赤枠＝納期遅れ／車をタップすると区分・段階を変えられます</span>`;
+  if(lg) lg.innerHTML=YD_CATS.filter(c=>c!=='その他').map(c=>`<span class="yd-lg">${YD_STAGES.map(t=>`<span class="wo-chip" style="--sc:${YD_PAL[c][t][0]};color:${YD_PAL[c][t][1]}">${c}${t}</span>`).join('')}</span>`).join('')+`<span class="wo-chip" style="--sc:#a78bfa;color:#111">洗車待ち</span><span class="wo-chip" style="--sc:${YD_OTHER[0]}">その他</span><span style="margin-left:6px">点線＝部品待ち／赤枠＝納期遅れ／車をタップすると区分・段階を変えられます</span>`;
   _ydRenderBar(); if(YD.edit) _ydRenderEditForm(); _ydCarDrag();
   _ydSizeCanvas(); requestAnimationFrame(_ydFit);
 }
@@ -5455,11 +5458,10 @@ function _ydRenderBar(){
   const j=YD.carSel&&_woJob(YD.carSel);
   if(!j||YD.edit){ bar.classList.remove('show'); bar.innerHTML=''; return; }
   bar.classList.add('show');
-  bar.innerHTML=`<span>🚗 ${esc(_woTitle(j))}：移動先の置き場所をタップ</span><span style="flex:1"></span>
-    <div class="yd-bar-st">${ydStateButtons(j,'ydb')}</div>
-    <button type="button" class="btn" onclick="woOpen('${j.id}')">作業指示を開く</button>
-    ${j.slot?`<button type="button" class="btn" onclick="ydMove('${j.id}','')">配置から外す</button>`:''}
-    <button type="button" class="btn" onclick="ydDeliver('${j.id}')">🚗 納車済にする</button>
+  // 12/4：配置図が隠れないように1行だけ（区分・段階・納車済は作業指示の画面で）
+  bar.innerHTML=`<span>🚗 ${esc(_woTitle(j))}：移動先をタップ</span><span style="flex:1"></span>
+    <button type="button" class="btn" onclick="woOpen('${j.id}')">作業指示</button>
+    ${j.slot?`<button type="button" class="btn" onclick="ydMove('${j.id}','')">外す</button>`:''}
     <button type="button" class="btn" onclick="YD.carSel=null;ydRender()">やめる</button>`;
 }
 // 配置図から納車済にする（作業指示の「納車済にする」と同じ処理）
