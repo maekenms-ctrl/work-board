@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="73a6d3fe3f">
+<meta name="ark-ver" content="d118ca1249">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -1794,7 +1794,7 @@ const WO_DONE_COLOR='#e4ff1a';
 const WO_TASK_TYPES=['鈑金','塗装','ボカシ','鈑金塗装','磨き','取替','脱着','付属品脱着','調整','エイミング','その他'];
 const WO_SUPPLIERS=['HONDAパーツ','神姫産業','日産部販','ワールドパーツ','ヤナセ','多田自動車商会','川島商会','その他'];
 // 依頼元（系列ごとに色分け）
-const WO_OUT_GROUPS={honda:{n:'ホンダカーズ',c:'#ff5c5c'},netz:{n:'ネッツゾナ',c:'#4ea1ff'},ippan:{n:'一般',c:'#c084fc'},other:{n:'その他',c:'#f472b6'}};
+const WO_OUT_GROUPS={honda:{n:'ホンダカーズ',c:'#ff5c5c'},netz:{n:'ネッツゾナ',c:'#4ea1ff'},ippan:{n:'一般',c:'#f6ff00'},other:{n:'その他',c:'#f472b6'}};
 const WO_OUTSRC=[{n:'ホンダカーズ中央',g:'honda'},{n:'ホンダカーズ三宮',g:'honda'},{n:'ネッツゾナ六甲',g:'netz'},{n:'ネッツゾナ甲南',g:'netz'},{n:'ネッツゾナ西宮',g:'netz'},{n:'一般（新規）',g:'ippan'},{n:'一般（顧客）',g:'ippan'},{n:'カーズコレクション',g:'other'},{n:'リドライブ',g:'other'},{n:'その他',g:'other'}];
 function _woOutColor(n){ const o=WO_OUTSRC.find(x=>x.n===n); return WO_OUT_GROUPS[o?o.g:'other'].c; }
 const WO_GLASS_VENDORS=['WSG','小田硝子','その他'];
