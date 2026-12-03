@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="854d6e56c7">
+<meta name="ark-ver" content="bd94c0e52f">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -5457,12 +5457,13 @@ function ydRender(){
   _ydZoomPaint(); _ydSizeCanvas(); _ydLayout(); requestAnimationFrame(_ydFit);
 }
 // 12/2：配置図の拡大（＋－）。端末ごとに覚える。最初はスマホ 175%・タブレット 125%・パソコン 100%
-const YD_ZL=[1,1.25,1.5,1.75,2,2.5];
-function _ydZ(){ let z=NaN; try{ z=parseFloat(localStorage.getItem('yd-zoom')); }catch(e){} if(!YD_ZL.includes(z)) z=window.innerWidth<=700?1.75:window.innerWidth<900?1.25:1; return z; }
-function _ydZoomPaint(){ const cv=document.getElementById('yd-canvas'); if(!cv) return; const z=_ydZ(); cv.style.setProperty('--ydz',z); const v=document.getElementById('yd-zv'); if(v) v.textContent=Math.round(z*100)+'%'; }
+// 12/3：最初は「全体」＝配置図ぜんぶが1画面に入る大きさ（スクロールなしで一目で見渡せる）。＋で拡大、－で全体に戻る
+const YD_ZL=[0,1,1.25,1.5,1.75,2,2.5];   // 0＝全体
+function _ydZ(){ let z=NaN; try{ z=parseFloat(localStorage.getItem('yd-zoom2')); }catch(e){} if(!YD_ZL.includes(z)) z=0; return z; }
+function _ydZoomPaint(){ const cv=document.getElementById('yd-canvas'); if(!cv) return; const z=_ydZ(); cv.style.setProperty('--ydz',z||1); const v=document.getElementById('yd-zv'); if(v) v.textContent=z?Math.round(z*100)+'%':'全体'; }
 function ydZoom(d){ const sc=document.querySelector('#tab-yard .yd-scroll'); const z0=_ydZ(); const i=Math.max(0,Math.min(YD_ZL.length-1,YD_ZL.indexOf(z0)+d)); const z=YD_ZL[i]; if(z===z0) return;
   const cx=sc?(sc.scrollLeft+sc.clientWidth/2)/sc.scrollWidth:0, cy=sc?(sc.scrollTop+sc.clientHeight/2)/sc.scrollHeight:0;
-  try{ localStorage.setItem('yd-zoom',String(z)); }catch(e){} _ydZoomPaint(); _ydSizeCanvas(); _ydLayout();
+  try{ localStorage.setItem('yd-zoom2',String(z)); }catch(e){} _ydZoomPaint(); _ydSizeCanvas(); _ydLayout();
   if(sc){ sc.scrollLeft=cx*sc.scrollWidth-sc.clientWidth/2; sc.scrollTop=cy*sc.scrollHeight-sc.clientHeight/2; }
   requestAnimationFrame(_ydFit); }
 // 12/2：配置図の枠の高さ＝画面の高さから、見出し・未配置の車両と駒の欄・下のボタンを引いた分（配置図と下の欄が1画面に収まる）
@@ -5470,8 +5471,14 @@ function _ydLayout(){
   const sc=document.querySelector('#tab-yard .yd-scroll'); if(!sc||!sc.offsetParent) return;
   const tray=document.querySelector('#tab-yard .yd-tray'), nav=document.getElementById('mnav'), tt=document.getElementById('yd-maptitle');
   const navH=nav&&getComputedStyle(nav).display!=='none'?nav.offsetHeight:0;
-  const h=Math.max(240,window.innerHeight-navH-(tray?tray.offsetHeight+8:0)-(tt?tt.offsetHeight:30)-40);
+  const h=Math.max(200,window.innerHeight-navH-(tray?tray.offsetHeight+8:0)-(tt?tt.offsetHeight:30)-40);
   sc.style.maxHeight=h+'px';
+  const cv=document.getElementById('yd-canvas'); if(!cv) return;
+  if(_ydZ()===0){   // 全体：高さにも幅にも収まる大きさにする
+    const m=String(cv.style.aspectRatio||'').split('/').map(x=>parseFloat(x)); const r=m.length>1&&m[0]>0&&m[1]>0?m[1]/m[0]:34/24;
+    const w=Math.max(200,Math.min(sc.clientWidth,Math.floor((h-4)/r)));
+    cv.style.width=w+'px'; cv.style.minWidth='0'; cv.style.maxWidth='none'; cv.style.marginLeft=cv.style.marginRight='auto';
+  } else { cv.style.width=cv.style.minWidth=cv.style.maxWidth=''; }
 }
 // 配置図の画面を開いたとき：配置図の見出しを画面の上に合わせる（上のボタンは上へスクロールすると出る）
 function _ydSnap(){ const tt=document.getElementById('yd-maptitle'); if(!tt||!tt.offsetParent) return; const y=tt.getBoundingClientRect().top+scrollY-6; if(Math.abs(scrollY-y)>4) window.scrollTo(0,y); }
