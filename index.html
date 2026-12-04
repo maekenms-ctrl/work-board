@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="eb019d21a7">
+<meta name="ark-ver" content="f18b4592c4">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -270,6 +270,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .lc-list .lc-item{display:flex;gap:8px;align-items:center;padding:8px 4px;border-bottom:1px solid var(--surface3);cursor:pointer;}
 .lc-list .lc-item b{min-width:72px;}
 .lc-form .field{margin-bottom:10px;}
+.cf-box.lc-form{max-height:calc(100dvh - 24px);overflow:auto;}
 .lc-form label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;}
 .lc-form input,.lc-form select,.lc-form textarea{width:100%;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px;font-size:16px;font-family:inherit;}
 .cf-ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;}
@@ -3832,7 +3833,11 @@ function _woInsKinds(j){ return _woPays(j).filter(p=>/保険/.test(p)); }
 function _woIns(j,k){ if(!j.ins||typeof j.ins!=='object') j.ins={}; if(!j.ins[k]) j.ins[k]={}; return j.ins[k]; }
 function _insSave(){ _ydChanged(); }
 // 保険会社ごとに覚えている部署名（AJの部署＋FAXで読んだ部署 c.dp）
-function _insDepts(c){ if(!c) return []; return [...new Set([...(c.aj||[]).map(y=>y.dept),...(Array.isArray(c.dp)?c.dp:[])].map(d=>String(d||'').trim()).filter(Boolean))].slice(0,20); }
+function _insDepts(c){ if(!c) return []; const ajd=(c.aj||[]).map(y=>String(y.dept||'').trim()), dkd=new Set((c.dk||[]).map(y=>String(y.dept||'').trim()));   // 12/4：AJの部署だけ（窓口の部署は混ぜない）
+  return [...new Set([...ajd,...(Array.isArray(c.dp)?c.dp:[]).map(d=>String(d||'').trim()).filter(d=>!dkd.has(d)||ajd.includes(d))].filter(Boolean))].slice(0,20); }
+// 12/4：担当窓口の部署（AJとは別に覚える：dk の部署と dkp）
+function _insDkDepts(c){ if(!c) return []; return [...new Set([...(c.dk||[]).map(y=>y.dept),...(Array.isArray(c.dkp)?c.dkp:[])].map(d=>String(d||'').trim()).filter(Boolean))].slice(0,20); }
+function _insDkDeptAdd(c,d){ d=String(d||'').trim().slice(0,60); if(!c||!d) return; c.dkp=Array.isArray(c.dkp)?c.dkp:[]; if(!c.dkp.includes(d)) c.dkp.push(d); if(c.dkp.length>20) c.dkp=c.dkp.slice(-20); }
 function _insDeptAdd(c,d){ d=String(d||'').trim().slice(0,60); if(!c||!d) return; c.dp=Array.isArray(c.dp)?c.dp:[]; if(!c.dp.includes(d)) c.dp.push(d); if(c.dp.length>20) c.dp=c.dp.slice(-20); }
 // ── 11/21：AJ（アジャスター）の立会い予定：会社名・氏名・日にち・AM／PM・時間。j.aja={co,name,date,ap,time} ──
 function _woAjaOn(j){ const a=j&&j.aja; return !!(a&&(a.co||a.name||a.date||a.time)); }
@@ -3887,7 +3892,7 @@ async function woInsDkForm(k,i){
   if(!c){ toast('先に保険会社を選んでください'); return; }
   c.dk=Array.isArray(c.dk)?c.dk:[]; const a=i>=0?c.dk[i]:(x.desk&&(x.desk.dept||x.desk.n)?x.desk:null), ed=i>=0;
   const r=await _insForm(ed?`担当窓口の連絡先（${c.n}）`:`担当窓口を追加（${c.n}）`,[
-    {l:'部署名・窓口の名前',v:a?a.dept:'',p:'例：神戸損害サービス第一課',o:_insDepts(c)},{l:'担当者の名前（分かれば）',v:a?a.n:'',p:'例：田中'},{l:'TEL',v:a?a.tel:'',t:'tel',m:'tel',p:'例：078-123-4567'},{l:'FAX',v:a?a.fax:'',t:'tel',m:'tel',p:'例：078-123-4568'},{l:'メールアドレス',v:a?a.mail:'',t:'email',m:'email',p:'例：kobe@example.co.jp'}],
+    {l:'部署名・窓口の名前',v:a?a.dept:'',p:'例：神戸自動車営業課',o:_insDkDepts(c)},{l:'担当者の名前（分かれば）',v:a?a.n:'',p:'例：田中'},{l:'TEL',v:a?a.tel:'',t:'tel',m:'tel',p:'例：078-123-4567'},{l:'FAX',v:a?a.fax:'',t:'tel',m:'tel',p:'例：078-123-4568'},{l:'メールアドレス',v:a?a.mail:'',t:'email',m:'email',p:'例：kobe@example.co.jp'}],
     ed?[{l:'一覧から外す',k:'del',c:'cf-yes'},{l:'キャンセル',k:'cancel'},{l:'保存',k:'ok',c:'btn-primary'}]:[{l:'キャンセル',k:'cancel'},{l:'追加して選ぶ',k:'ok',c:'btn-primary'}]);
   if(!r) return;
   if(r.k==='del'){ if(!await askConfirm(`担当窓口「${a.dept||a.n}」を一覧から外しますか？（今までの車の記録には残ります）`,'外す')) return; c.dk=c.dk.filter(y=>y!==a); _insSave(); woRenderDetail(); return; }
@@ -3896,7 +3901,7 @@ async function woInsDkForm(k,i){
   if(ed){ const od=a.dept||'', on=a.n||''; Object.assign(a,nv);
     JOBS.forEach(o=>{ if(!o.ins||o.archived) return; let ch=false; for(const kk in o.ins){ const y=o.ins[kk]; if(y&&y.co===c.n&&y.desk&&(y.desk.dept||'')===od&&(y.desk.n||'')===on){ y.desk={...nv}; ch=true; } } if(ch) woTouch(o,true); });   // 作業中の車の写しも直す
   } else { const ex=c.dk.find(y=>(y.dept||'')===dept&&(y.n||'')===n); if(ex) Object.assign(ex,{tel:tel||ex.tel,fax:fax||ex.fax,mail:mail||ex.mail}); else c.dk.push(nv); }
-  _insDeptAdd(c,dept); _insSave();
+  _insDkDeptAdd(c,dept); _insSave();
   const y=c.dk.find(z=>(z.dept||'')===dept&&(z.n||'')===n)||nv; x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; woTouch(j,true); woRenderDetail();
 }
 function woInsCo(k,i){ const j=_woCurJob(), c=_insDir()[i]; if(!j||!c) return; const x=_woIns(j,k);
@@ -4035,22 +4040,28 @@ async function woInsFax(k,input){
   // 選択肢：覚えている保険会社・その会社のAJ（押すと部署・TEL・FAXも入る）・部署。FAXの「窓口」の人と部署も出す
   const dk=r.desk||{}, ajO=(ex?ex.aj||[]:[]).map(y=>({l:y.n,set:{1:y.n,2:y.dept||'',3:y.tel||'',4:y.fax||''}}));
   if(r.aj&&!ajO.some(o=>o.l===r.aj)) ajO.unshift({l:r.aj+'（FAX）',set:{1:r.aj,2:r.dept,3:r.tel,4:r.fax}});
-  if(dk.n&&!ajO.some(o=>o.set[1]===dk.n)) ajO.push({l:dk.n+'（FAXの窓口）',set:{1:dk.n,2:dk.dept||'',3:dk.tel||'',4:dk.fax||''}});
-  const dpO=[...new Set([r.dept,dk.dept,..._insDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
+  const dpO=[...new Set([r.dept,..._insDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
+  // 12/4：担当窓口（AJとは別）もFAXから一緒に読む。候補は窓口として覚えているものだけ
+  const dkO=(ex?ex.dk||[]:[]).map(y=>({l:(y.dept||y.n)+(y.dept&&y.n?' '+y.n:''),set:{5:y.dept||'',6:y.n||'',7:y.tel||'',8:y.fax||''}})), dkpO=[...new Set([dk.dept,..._insDkDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
   const f2=await _insForm(`FAXから読み取りました（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
     {l:'保険会社',v:co0,p:'例：東京海上日動',o:[...new Set([co0,..._insDir().map(c=>c.n)].filter(Boolean))]},{l:'アジャスター（AJ）の名前',v:r.aj,p:'例：山田',o:ajO},{l:'部署名',v:r.dept,p:'例：神戸損害サービス第一課',o:dpO},
-    {l:'TEL',v:r.tel,t:'tel',m:'tel'},{l:'FAX',v:r.fax,t:'tel',m:'tel'}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
+    {l:'AJのTEL',v:r.tel,t:'tel',m:'tel'},{l:'AJのFAX',v:r.fax,t:'tel',m:'tel'},
+    {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
   if(!f2) return;
-  const [cn,n,dept,tel,fax]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
+  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
   const j=JOBS.find(x=>x.id===id); if(!j) return;
   let c=_insCo(cn.slice(0,40)); if(!c){ c={n:cn.slice(0,40),aj:[]}; _insDir().push(c); }
   c.aj=Array.isArray(c.aj)?c.aj:[];
   const x=_woIns(j,k); x.co=c.n; delete x.aj; delete x.dept; delete x.tel; delete x.fax; delete x.mail;
   if(n){ const a=c.aj.find(y=>y.n===n); if(a) Object.assign(a,{dept:dept||a.dept||'',tel:tel||a.tel||'',fax:fax||a.fax||''}); else c.aj.push({n,dept,tel,fax,mail:''});
     const y=c.aj.find(z=>z.n===n); Object.assign(x,{aj:y.n,dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}); }
-  _insDeptAdd(c,dept); if(dk.dept&&faxCoSame(c.n)) _insDeptAdd(c,dk.dept);
+  _insDeptAdd(c,dept);
+  delete x.desk;
+  if(ddept||dn){ c.dk=Array.isArray(c.dk)?c.dk:[]; const d0=c.dk.find(y=>(y.dept||'')===ddept&&(y.n||'')===dn);
+    if(d0) Object.assign(d0,{tel:dtel||d0.tel||'',fax:dfax||d0.fax||''}); else c.dk.push({n:dn,dept:ddept,tel:dtel,fax:dfax,mail:''});
+    const y=c.dk.find(z=>(z.dept||'')===ddept&&(z.n||'')===dn); x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; _insDkDeptAdd(c,ddept); }
   _insSave(); woTouch(j,true); if(_woCurJob()===j) woRenderDetail();
-  toast(`${k}：${c.n}${n?'　AJ '+n:''} を入れました`,4000);
+  toast(`${k}：${c.n}${n?'　AJ '+n:''}${ddept||dn?'　窓口 '+(ddept||dn):''} を入れました`,4000);
 }
 // 協定は、お支払い区分で保険（車両保険・対物保険）を選んだときだけ
 function _woNeedKyotei(j){ return _woPays(j).some(p=>/保険/.test(p)); }
