@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="f18b4592c4">
+<meta name="ark-ver" content="e3ea17f62e">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -291,6 +291,18 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ark-camctl .cc-z button{min-height:34px;width:34px;padding:0;border-width:1px;}
 .ark-camctl .cc-z input{width:min(36vw,180px);accent-color:#ffe14d;}
 .ark-camctl .cc-z b{color:#fff;font-size:13px;min-width:38px;text-align:right;}
+.ark-camctl i{font-style:normal;margin-right:4px;}
+/* 12/5：映像の左右が空いているとき：左にライト・ピント、右にズーム（縦）。被写体と重ならないように */
+.ark-camctl.side{left:0;top:0;right:0;bottom:0;transform:none;max-width:none;display:block;pointer-events:none;}
+.ark-camctl.side>*{pointer-events:auto;position:absolute;top:50%;}
+.ark-camctl.side>button{left:var(--ccl);transform:translate(-50%,-50%);width:min(66px,calc(var(--ccw) - 6px));height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1.1;}
+.ark-camctl.side>button i{font-size:24px;margin:0;}
+.ark-camctl.side>button small{margin:0;}
+.ark-camctl.side .cc-t{margin-top:-40px;}
+.ark-camctl.side .cc-f{margin-top:40px;}
+.ark-camctl.side .cc-z{right:var(--ccr);transform:translate(50%,-50%);flex-direction:column-reverse;padding:8px 4px;border-radius:24px;gap:8px;}
+.ark-camctl.side .cc-z input{writing-mode:vertical-lr;direction:rtl;width:28px;height:min(26vh,160px);}
+.ark-camctl.side .cc-z b{min-width:0;text-align:center;font-size:12px;}
 .ark-camring{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border:2px solid #ffe14d;border-radius:12px;pointer-events:none;opacity:0;z-index:4;}
 .ark-camring.on{animation:arkRing 1.1s ease-out;}
 @keyframes arkRing{0%{opacity:1;transform:scale(1.4);}30%{opacity:1;transform:scale(1);}100%{opacity:0;transform:scale(1);}}
@@ -3299,15 +3311,15 @@ function arkCamCtl(box,video,stream){
   const C={z:1,dig:!hasZ,zmin:1,zmax:4,step:0.1,torch:false};
   if(hasZ){ C.zmin=caps.zoom.min; C.zmax=Math.min(caps.zoom.max,10); C.step=caps.zoom.step||0.1; try{ C.z=(tr.getSettings().zoom)||C.zmin; }catch(e){ C.z=C.zmin; } }
   const bar=document.createElement('div'); bar.className='ark-camctl';
-  bar.innerHTML=`<button type="button" class="cc-t"${hasT?'':' disabled title="この端末・ブラウザではライトを使えません"'}>🔦 ライト${hasT?'':'<small>使えません</small>'}</button>`
+  bar.innerHTML=`<button type="button" class="cc-t"${hasT?'':' disabled title="この端末・ブラウザではライトを使えません"'}><i>🔦</i><span>ライト</span>${hasT?'':'<small>使えません</small>'}</button>`
     +`<span class="cc-z"><button type="button" class="cc-zo" aria-label="ズームを戻す">－</button><input type="range" min="${C.zmin}" max="${C.zmax}" step="${C.step}" value="${C.z}" aria-label="ズーム"><button type="button" class="cc-zi" aria-label="ズーム">＋</button><b>${(+C.z).toFixed(1)}×</b></span>`
-    +`<button type="button" class="cc-f">🎯 ピント</button>`;
+    +`<button type="button" class="cc-f"><i>🎯</i><span>ピント</span></button>`;
   bar.addEventListener('click',e=>e.stopPropagation()); bar.addEventListener('pointerdown',e=>e.stopPropagation());
   const ring=document.createElement('div'); ring.className='ark-camring';
   box.appendChild(ring); box.appendChild(bar);
   const rng=bar.querySelector('input'), lab=bar.querySelector('b'), tb=bar.querySelector('.cc-t');
   const setZ=z=>{ z=Math.max(C.zmin,Math.min(C.zmax,+z||C.zmin)); C.z=z; rng.value=z; lab.textContent=z.toFixed(1)+'×';
-    if(C.dig) video.style.transform=z>1?`scale(${z})`:''; else if(tr) tr.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{}); };
+    if(C.dig){ video.style.transform=z>1?`scale(${z})`:''; clipDig(); } else if(tr) tr.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{}); };
   rng.oninput=()=>setZ(rng.value);
   bar.querySelector('.cc-zi').onclick=()=>setZ(C.z+(C.zmax-C.zmin)/6);
   bar.querySelector('.cc-zo').onclick=()=>setZ(C.z-(C.zmax-C.zmin)/6);
@@ -3332,11 +3344,37 @@ function arkCamCtl(box,video,stream){
       const nx=Math.max(0,Math.min(1,0.5+((e.clientX-r.left)/r.width-0.5)/s)), ny=Math.max(0,Math.min(1,0.5+((e.clientY-r.top)/r.height-0.5)/s));
       focusAt(nx,ny,e.clientX-b.left,e.clientY-b.top); } };
   video.addEventListener('pointerup',up); video.addEventListener('pointercancel',up);
+  // 12/5：ボタンを映像の外の黒い所へ逃がす（被写体と重ならないように）
+  //  ・映像の左右が空いていれば：左にライト・ピント、右にズーム（縦）
+  //  ・下（なければ上）が空いていれば：そこにまとめる
+  //  ・どこも狭いときは今までどおり映像の上
+  const M={ow:0,oh:0,cl:0,ct:0};
+  // 画面だけ拡大しているとき：拡大した映像が黒い所（ボタンの所）まではみ出さないように、元の映像の範囲で切る
+  const clipDig=()=>{ if(!C.dig||C.z<=1||!M.ow){ video.style.clipPath=''; return; }
+    const z=C.z, il=M.ow/2*(1-1/z)+M.cl/z, it=M.oh/2*(1-1/z)+M.ct/z;
+    video.style.clipPath=`inset(${it}px ${il}px ${it}px ${il}px)`; };
+  const lay=()=>{
+    const bw=box.clientWidth, bh=box.clientHeight, vw=video.videoWidth, vh=video.videoHeight;
+    const ow=video.offsetWidth, oh=video.offsetHeight, ox=video.offsetLeft, oy=video.offsetTop;
+    let cl=0,ct=0;
+    if(vw&&vh&&ow&&oh&&getComputedStyle(video).objectFit==='contain'){ const r=Math.min(ow/vw,oh/vh); cl=(ow-vw*r)/2; ct=(oh-vh*r)/2; }
+    Object.assign(M,{ow,oh,cl,ct});
+    const L=ox+cl, R=bw-(ox+ow)+cl, T=oy+ct, B=bh-(oy+oh)+ct, sw=Math.min(L,R);
+    bar.classList.remove('side'); bar.style.bottom=bar.style.top='';
+    if(sw>=64){ bar.classList.add('side'); bar.style.setProperty('--ccl',(L/2)+'px'); bar.style.setProperty('--ccr',(R/2)+'px'); bar.style.setProperty('--ccw',sw+'px'); }
+    else { const h=bar.offsetHeight;
+      if(B>=h+8) bar.style.bottom=Math.round((B-h)/2)+'px';
+      else if(T>=h+60){ bar.style.bottom='auto'; bar.style.top=Math.round(52+(T-52-h)/2)+'px'; } }
+    clipDig();
+  };
+  const ro=window.ResizeObserver?new ResizeObserver(lay):null; if(ro) ro.observe(box);
+  video.addEventListener('loadedmetadata',lay); video.addEventListener('resize',lay); window.addEventListener('resize',lay);
+  lay(); setTimeout(lay,400);
   return {
     // 撮るとき：canvas に今の画面を描く（画面だけ拡大しているときは中央を切り取る）
     draw(c){ const vw=video.videoWidth, vh=video.videoHeight; const z=C.dig?C.z:1; const sw=Math.round(vw/z), sh=Math.round(vh/z);
       c.width=sw; c.height=sh; c.getContext('2d').drawImage(video,Math.round((vw-sw)/2),Math.round((vh-sh)/2),sw,sh,0,0,sw,sh); return c; },
-    off(){ try{ if(C.torch&&tr) tr.applyConstraints({advanced:[{torch:false}]}).catch(()=>{}); }catch(e){} clearTimeout(ft); }
+    off(){ try{ if(ro) ro.disconnect(); window.removeEventListener('resize',lay); }catch(e){} try{ if(C.torch&&tr) tr.applyConstraints({advanced:[{torch:false}]}).catch(()=>{}); }catch(e){} clearTimeout(ft); }
   };
 }
 // ── 連続撮影：アプリの中でカメラを開き、シャッターを押すたびに1枚ずつ足す（「完了」で閉じる）──
