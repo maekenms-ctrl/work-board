@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="840c05307b">
+<meta name="ark-ver" content="eb019d21a7">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3869,12 +3869,36 @@ function woInsHtml(j){
       ${a?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}${dept?`　<span class="wo-ins-dp">${esc(dept)}</span>`:''}　AJ <b>${esc(a.n)}</b></div>
         <div class="wo-ins-ct">${tel?`<a href="tel:${esc(String(tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(tel)}</a>`:'<span>📞 TEL —</span>'}${fax?`<span>📠 FAX ${esc(fax)}</span>`:'<span>📠 FAX —</span>'}${mail?`<a href="mailto:${esc(mail)}">✉️ ${esc(mail)}</a>`:'<span>✉️ メール —</span>'}</div>
         <button type="button" class="btn wo-ins-ed" onclick="woInsAjForm(${ka},${ajs.indexOf(ajs.find(y=>y.n===x.aj))})">✏️ 連絡先を直す</button></div>`:''}
-      ${x.co?`<label style="margin-top:10px">☎️ 保険会社の担当窓口（入庫連絡など・AJとは別）</label>
-      <div class="wo-desk"><input value="${esc((x.desk||{}).n||'')}" placeholder="名前・部署（例：神戸損害サービス課 田中）" oninput="woInsDesk(${ka},'n',this.value)"><input value="${esc((x.desk||{}).tel||'')}" inputmode="tel" placeholder="TEL" oninput="woInsDesk(${ka},'tel',this.value)" onblur="woRenderDetail()">${(x.desk||{}).tel?`<a class="btn" href="tel:${esc(String(x.desk.tel).replace(/[^0-9+]/g,''))}">📞 かける</a>`:''}</div>`:''}
+      ${x.co?(()=>{ const dks=co?(co.dk||[]):[], dk=x.desk&&(x.desk.dept||x.desk.n)?x.desk:null, lab=y=>esc(y.dept||y.n), sub=y=>y.dept&&y.n?esc(y.n):'';
+        const di=dk?dks.findIndex(y=>(y.dept||'')===(dk.dept||'')&&(y.n||'')===(dk.n||'')):-1;
+        return `<label style="margin-top:10px">☎️ 担当窓口（入庫連絡など・AJとは別）　<small style="font-weight:400">${esc(x.co)}</small></label>
+      ${_woPk('dk:'+k,dk?lab(dk)+(sub(dk)?`<small class="wo-pk-sub">${sub(dk)}</small>`:''):'担当窓口を選ぶ',`<div class="check-group">${dks.map((y,i)=>`<button type="button" class="selbtn${i===di?' on':''}" onclick="_woPkDone('dk:'+${ka});woInsDk(${ka},${i})">${lab(y)}${sub(y)?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${sub(y)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('dk:'+${ka});woInsDkForm(${ka},-1)">＋ 新しい窓口</button></div>`)}
+      ${dk?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}　窓口 <b>${lab(dk)}</b>${sub(dk)?'　'+sub(dk):''}</div>
+        <div class="wo-ins-ct">${dk.tel?`<a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
+        <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}`; })():''}
     </div>`; }).join('');
 }
-// 12/4：保険会社の担当窓口（入庫連絡など）。この車だけに持つ（ins[区分].desk）
-function woInsDesk(k,f,v){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); x.desk=x.desk&&typeof x.desk==='object'?x.desk:{}; x.desk[f]=String(v||'').slice(0,80); woTouch(j); }
+// 12/4：保険会社の担当窓口（入庫連絡など・AJとは別）。AJと同じく保険会社ごとに覚える（YARD.ins[].dk）。車には写しを持つ（ins[区分].desk）
+function woInsDk(k,i){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k), c=_insCo(x.co), y=c&&(c.dk||[])[i]; if(!y) return;
+  const same=x.desk&&(x.desk.dept||'')===(y.dept||'')&&(x.desk.n||'')===(y.n||''); if(same) delete x.desk; else x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''};
+  woTouch(j,true); woRenderDetail(); }
+async function woInsDkForm(k,i){
+  const j=_woCurJob(); if(!j) return; const x=_woIns(j,k), c=_insCo(x.co);
+  if(!c){ toast('先に保険会社を選んでください'); return; }
+  c.dk=Array.isArray(c.dk)?c.dk:[]; const a=i>=0?c.dk[i]:(x.desk&&(x.desk.dept||x.desk.n)?x.desk:null), ed=i>=0;
+  const r=await _insForm(ed?`担当窓口の連絡先（${c.n}）`:`担当窓口を追加（${c.n}）`,[
+    {l:'部署名・窓口の名前',v:a?a.dept:'',p:'例：神戸損害サービス第一課',o:_insDepts(c)},{l:'担当者の名前（分かれば）',v:a?a.n:'',p:'例：田中'},{l:'TEL',v:a?a.tel:'',t:'tel',m:'tel',p:'例：078-123-4567'},{l:'FAX',v:a?a.fax:'',t:'tel',m:'tel',p:'例：078-123-4568'},{l:'メールアドレス',v:a?a.mail:'',t:'email',m:'email',p:'例：kobe@example.co.jp'}],
+    ed?[{l:'一覧から外す',k:'del',c:'cf-yes'},{l:'キャンセル',k:'cancel'},{l:'保存',k:'ok',c:'btn-primary'}]:[{l:'キャンセル',k:'cancel'},{l:'追加して選ぶ',k:'ok',c:'btn-primary'}]);
+  if(!r) return;
+  if(r.k==='del'){ if(!await askConfirm(`担当窓口「${a.dept||a.n}」を一覧から外しますか？（今までの車の記録には残ります）`,'外す')) return; c.dk=c.dk.filter(y=>y!==a); _insSave(); woRenderDetail(); return; }
+  const [dept,n,tel,fax,mail]=r.v.map(v=>v.slice(0,60)); if(!dept&&!n){ toast('部署名か担当者の名前を入れてください'); return; }
+  const nv={n,dept,tel,fax,mail};
+  if(ed){ const od=a.dept||'', on=a.n||''; Object.assign(a,nv);
+    JOBS.forEach(o=>{ if(!o.ins||o.archived) return; let ch=false; for(const kk in o.ins){ const y=o.ins[kk]; if(y&&y.co===c.n&&y.desk&&(y.desk.dept||'')===od&&(y.desk.n||'')===on){ y.desk={...nv}; ch=true; } } if(ch) woTouch(o,true); });   // 作業中の車の写しも直す
+  } else { const ex=c.dk.find(y=>(y.dept||'')===dept&&(y.n||'')===n); if(ex) Object.assign(ex,{tel:tel||ex.tel,fax:fax||ex.fax,mail:mail||ex.mail}); else c.dk.push(nv); }
+  _insDeptAdd(c,dept); _insSave();
+  const y=c.dk.find(z=>(z.dept||'')===dept&&(z.n||'')===n)||nv; x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; woTouch(j,true); woRenderDetail();
+}
 function woInsCo(k,i){ const j=_woCurJob(), c=_insDir()[i]; if(!j||!c) return; const x=_woIns(j,k);
   if(x.co===c.n){ j.ins[k]={}; } else { j.ins[k]={co:c.n}; }
   woTouch(j,true); woRenderDetail(); }
