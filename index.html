@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="e3ea17f62e">
+<meta name="ark-ver" content="ae1faacfb1">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -292,14 +292,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .ark-camctl .cc-z input{width:min(36vw,180px);accent-color:#ffe14d;}
 .ark-camctl .cc-z b{color:#fff;font-size:13px;min-width:38px;text-align:right;}
 .ark-camctl i{font-style:normal;margin-right:4px;}
-/* 12/5：映像の左右が空いているとき：左にライト・ピント、右にズーム（縦）。被写体と重ならないように */
+/* 12/5：映像の左右が空いているとき（横向き）：左下にライト、右にズーム（縦）、映像の下にピントの案内。被写体と重ならないように */
 .ark-camctl.side{left:0;top:0;right:0;bottom:0;transform:none;max-width:none;display:block;pointer-events:none;}
 .ark-camctl.side>*{pointer-events:auto;position:absolute;top:50%;}
-.ark-camctl.side>button{left:var(--ccl);transform:translate(-50%,-50%);width:min(66px,calc(var(--ccw) - 6px));height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1.1;}
-.ark-camctl.side>button i{font-size:24px;margin:0;}
-.ark-camctl.side>button small{margin:0;}
-.ark-camctl.side .cc-t{margin-top:-40px;}
-.ark-camctl.side .cc-f{margin-top:40px;}
+/* 12/5：ライトは左下（左の真ん中は iPhone の内側カメラと重なるので使わない） */
+.ark-camctl.side>.cc-t{top:auto;bottom:calc(14px + env(safe-area-inset-bottom));left:var(--ccl);transform:translateX(-50%);width:min(66px,calc(var(--ccw) - 8px));height:66px;padding:0;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:11px;line-height:1.1;}
+.ark-camctl.side>.cc-t i{font-size:24px;margin:0;}
+.ark-camctl.side>.cc-t small{margin:0;}
+/* 12/5：ピントはボタンでなく言葉で知らせる（画面をタップで合わせる） */
+.ark-camctl .cc-hint{flex-basis:100%;text-align:center;color:#fff;font-size:13px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none;}
+.ark-camctl.side>.cc-hint{flex-basis:auto;top:auto;left:var(--cchx);bottom:calc(var(--cchb) + 8px);transform:translateX(-50%);white-space:nowrap;background:rgba(0,0,0,.5);border-radius:999px;padding:4px 12px;pointer-events:none;}
 .ark-camctl.side .cc-z{right:var(--ccr);transform:translate(50%,-50%);flex-direction:column-reverse;padding:8px 4px;border-radius:24px;gap:8px;}
 .ark-camctl.side .cc-z input{writing-mode:vertical-lr;direction:rtl;width:28px;height:min(26vh,160px);}
 .ark-camctl.side .cc-z b{min-width:0;text-align:center;font-size:12px;}
@@ -1316,7 +1318,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   .wo-cam{flex-direction:row;}
   .wo-cam video{height:100%;width:auto;flex:1;}
   .wo-cam-v{--cc-b:64px;}
-  .wo-cam-th{position:absolute;left:calc(8px + env(safe-area-inset-left));bottom:8px;right:150px;min-height:0;background:rgba(0,0,0,.35);border-radius:8px;padding:4px;}
+  .wo-cam-th{position:absolute;left:calc(8px + max(env(safe-area-inset-left),var(--cc-lm,0px)));bottom:var(--cc-thb,8px);right:150px;min-height:0;background:rgba(0,0,0,.35);border-radius:8px;padding:4px;}
   .wo-cam-th img{height:40px;}
   .wo-cam-th:empty{display:none;}
   .wo-cam-bar{flex-direction:column-reverse;justify-content:space-between;width:130px;padding:calc(12px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 14px 10px;}
@@ -3301,7 +3303,7 @@ async function _woPhotoAddNow(j,files,quiet){
 // ── 12/2：カメラのライト（フラッシュ）・ピント・ズーム ──
 //  ・ライト：端末とブラウザが対応しているとき（Android の Chrome など）だけ押せる
 //  ・ズーム：カメラのズームが使えるときはそれを使う。使えないときは画面の中央を拡大して、撮るときも中央を切り取る
-//  ・ピント：画面をタップした所に合わせる（対応していない端末は合わせ直しだけ）。🎯 ボタンで中央に合わせ直す
+//  ・ピント：画面をタップした所に合わせる（対応していない端末は合わせ直しだけ）。12/5：ボタンはやめ「画面をタップでピント合わせ」と言葉で出す
 //  ・2本指で広げる／つまむとズーム
 function arkCamCtl(box,video,stream){
   const tr=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null;
@@ -3313,7 +3315,7 @@ function arkCamCtl(box,video,stream){
   const bar=document.createElement('div'); bar.className='ark-camctl';
   bar.innerHTML=`<button type="button" class="cc-t"${hasT?'':' disabled title="この端末・ブラウザではライトを使えません"'}><i>🔦</i><span>ライト</span>${hasT?'':'<small>使えません</small>'}</button>`
     +`<span class="cc-z"><button type="button" class="cc-zo" aria-label="ズームを戻す">－</button><input type="range" min="${C.zmin}" max="${C.zmax}" step="${C.step}" value="${C.z}" aria-label="ズーム"><button type="button" class="cc-zi" aria-label="ズーム">＋</button><b>${(+C.z).toFixed(1)}×</b></span>`
-    +`<button type="button" class="cc-f"><i>🎯</i><span>ピント</span></button>`;
+    +`<span class="cc-hint">画面をタップでピント合わせ</span>`;
   bar.addEventListener('click',e=>e.stopPropagation()); bar.addEventListener('pointerdown',e=>e.stopPropagation());
   const ring=document.createElement('div'); ring.className='ark-camring';
   box.appendChild(ring); box.appendChild(bar);
@@ -3333,7 +3335,6 @@ function arkCamCtl(box,video,stream){
     try{ await tr.applyConstraints({advanced:[adv]}); }catch(e){ try{ if(adv.focusMode) await tr.applyConstraints({advanced:[{focusMode:adv.focusMode}]}); }catch(_){} }
     clearTimeout(ft); if(adv.focusMode==='single-shot'&&fm.includes('continuous')) ft=setTimeout(()=>{ tr.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{}); },2500);
   };
-  bar.querySelector('.cc-f').onclick=()=>{ const r=video.getBoundingClientRect(), b=box.getBoundingClientRect(); focusAt(0.5,0.5,r.left-b.left+r.width/2,r.top-b.top+r.height/2); };
   // タップでピント、2本指でズーム
   const pts=new Map(); let d0=0,z0=1,moved=false;
   video.style.touchAction='none'; video.style.transformOrigin='50% 50%';
@@ -3345,7 +3346,7 @@ function arkCamCtl(box,video,stream){
       focusAt(nx,ny,e.clientX-b.left,e.clientY-b.top); } };
   video.addEventListener('pointerup',up); video.addEventListener('pointercancel',up);
   // 12/5：ボタンを映像の外の黒い所へ逃がす（被写体と重ならないように）
-  //  ・映像の左右が空いていれば：左にライト・ピント、右にズーム（縦）
+  //  ・映像の左右が空いていれば（横向き）：左下にライト、右にズーム（縦）、映像の下に「画面をタップでピント合わせ」
   //  ・下（なければ上）が空いていれば：そこにまとめる
   //  ・どこも狭いときは今までどおり映像の上
   const M={ow:0,oh:0,cl:0,ct:0};
@@ -3361,7 +3362,11 @@ function arkCamCtl(box,video,stream){
     Object.assign(M,{ow,oh,cl,ct});
     const L=ox+cl, R=bw-(ox+ow)+cl, T=oy+ct, B=bh-(oy+oh)+ct, sw=Math.min(L,R);
     bar.classList.remove('side'); bar.style.bottom=bar.style.top='';
-    if(sw>=64){ bar.classList.add('side'); bar.style.setProperty('--ccl',(L/2)+'px'); bar.style.setProperty('--ccr',(R/2)+'px'); bar.style.setProperty('--ccw',sw+'px'); }
+    const pe=box.parentElement, side=sw>=64;
+    // 写真の小さな一覧（横向きは映像の上に重ねている）を、左下のライトと下の言葉に重ならない所へ
+    if(pe){ pe.style.setProperty('--cc-lm',(side?L:0)+'px'); pe.style.setProperty('--cc-thb',(side?40:8)+'px'); }
+    if(side){ bar.classList.add('side'); bar.style.setProperty('--ccl',(L/2)+'px'); bar.style.setProperty('--ccr',(R/2)+'px'); bar.style.setProperty('--ccw',L+'px');
+      bar.style.setProperty('--cchx',(L+(ow-2*cl)/2)+'px'); bar.style.setProperty('--cchb',B+'px'); }
     else { const h=bar.offsetHeight;
       if(B>=h+8) bar.style.bottom=Math.round((B-h)/2)+'px';
       else if(T>=h+60){ bar.style.bottom='auto'; bar.style.top=Math.round(52+(T-52-h)/2)+'px'; } }
