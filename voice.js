@@ -6,7 +6,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07b';
+var VC_VER='2026-12-07c';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={busy:false,rec:null,camOn:false,camRec:null};
 
@@ -105,7 +105,7 @@ function css(){ if(document.getElementById('vc-css')) return; var s=document.cre
 function panel(html){ css(); var p=document.getElementById('vc-p'); if(!p){ p=document.createElement('div'); p.id='vc-p'; document.body.appendChild(p); } p.innerHTML=html; return p; }
 function close(){ stopRec(); var p=document.getElementById('vc-p'); if(p) p.remove(); }
 function say(t){ try{ if(!window.speechSynthesis) return Promise.resolve(); speechSynthesis.cancel(); return new Promise(function(res){ var u=new SpeechSynthesisUtterance(t); u.lang='ja-JP'; u.rate=1.1; u.onend=res; u.onerror=res; speechSynthesis.speak(u); setTimeout(res,Math.min(8000,600+t.length*180)); }); }catch(e){ return Promise.resolve(); } }
-var EX='例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」「6785 の保険」「カメラを開いて」「6785 は今どこ？」';
+var EX='例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 カメラ」「6785 は今どこ？」';
 
 // ── 聞く ──
 function stopRec(){ try{ if(V.rec){ V.rec.onend=null; V.rec.abort(); } }catch(e){} V.rec=null; }
@@ -168,9 +168,26 @@ function run(alts){
   if(cmd.car&&cmd.car.list.length>1){ pick(cmd,heard); return; }
   var j=cmd.car&&cmd.car.list[0];
   if(!j&&!needCar){ j=typeof _woCurJob==='function'?_woCurJob():null; }
+  if(!j&&cmd.k==='camera'){ askCar(cmd); return; }   // 12/7：車を言わずに「カメラを開いて」→「どの車ですか？」と聞く
   if(!j){ panel('<div class="vc-h">🚗 どの車か分かりません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">番号（下4桁）か車種も言ってください。'+EX+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
     document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('どの車か分かりません'); return; }
   doCmd(cmd,j,heard);
+}
+// 「どの車ですか？」と聞いて、答え（番号・車種）の車で行う。声が使えない端末では、欄に入れる
+function askCar(cmd){
+  var p=panel('<div class="vc-h">🚗 どの車ですか？</div><div class="vc-heard"></div><div class="vc-ex">番号（下4桁）か車種を言ってください。例：「6785」「オデッセイ」</div>'+
+    '<input id="vc-in" placeholder="番号か車種（キーボードのマイクでも）" enterkeyhint="go"><div class="vc-btns"><button type="button" class="ok" id="vc-go">この車で</button><button type="button" id="vc-x">やめる</button></div>');
+  var inp=p.querySelector('#vc-in'), done=false;
+  var answer=function(alts){ if(done) return; done=true; stopRec();
+    for(var i=0;i<alts.length;i++){ var c=findCars(norm(alts[i])); if(c.list.length){ var cm={k:cmd.k,car:c}; if(c.list.length>1) pick(cm,alts[i]); else doCmd(cm,c.list[0],alts[i]); return; } }
+    panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(alts[0]||'')+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）と車種で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-again').onclick=function(){ askCar(cmd); }; document.getElementById('vc-x').onclick=close; say('その車が見つかりません'); };
+  p.querySelector('#vc-x').onclick=close;
+  p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v) answer([v]); };
+  inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); p.querySelector('#vc-go').click(); } };
+  inp.onfocus=stopRec;
+  say('どの車ですか？').then(function(){ if(done||!document.getElementById('vc-p')||kbdMode()) return;
+    listen(function(alts){ answer(alts); },{onStuck:function(){ var h=document.querySelector('#vc-p .vc-heard'); if(h&&!done) h.textContent='下の欄を押して、キーボードの 🎤 で答えてください'; }}); });
 }
 function pick(cmd,heard){
   var L=cmd.car.list;
