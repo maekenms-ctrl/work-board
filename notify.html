@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="2a89605256">
+<meta name="ark-ver" content="0b333d434e">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1149,20 +1149,28 @@ boot();
   function open(){
     var p=document.createElement('div'); p.id='vcn-p';
     p.innerHTML='<b>🎤 聞いています…（作業ボードで行います）</b><div class="h"></div>'+
-      '<small>例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 は今どこ？」</small>'+
+      '<small>例：「6785 鈑金 完了」「6785 完了」（今の工程）「6785 部品入荷」「6785 中4へ」「6785 は今どこ？」</small>'+
       '<small class="w">お客様のお名前は言わないでください</small>'+
       '<input placeholder="文字で入れる（キーボードのマイクでも）" enterkeyhint="go"><div class="bt"><button type="button" class="ok">この文で実行</button><button type="button">やめる</button></div>';
     document.body.appendChild(p);
+    // iPhone：キーボードが出たら、その上に出す
+    var fit=function(){ if(!document.getElementById('vcn-p')) return; try{ var vv=window.top.visualViewport; if(!vv) return; var fb=window.frameElement?window.frameElement.getBoundingClientRect().bottom:innerHeight;
+      var g=Math.max(0,Math.round(fb-(vv.offsetTop+vv.height))); p.style.bottom=g>40?g+'px':''; }catch(e){} };
+    var fi=setInterval(function(){ if(!document.getElementById('vcn-p')) clearInterval(fi); else fit(); },400);
     var inp=p.querySelector('input'), bs=p.querySelectorAll('button');
     bs[0].onclick=function(){ send([inp.value.trim()]); }; bs[1].onclick=close; inp.onfocus=stop;
     inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); bs[0].click(); } };
     // 12/7：iPhone のホーム画面の ARK では聞き取りが始まらないことがある → 数秒で見切り、キーボードのマイクへ（作業ボードと同じ覚え方 vc-kbd）
     var kb=function(head,first){ p.querySelector('b').textContent=head; p.querySelector('.h').textContent='下の欄を押して、キーボードの 🎤（右下のマイク）で話してください。話し終わったら「この文で実行」';
-      if(SRc&&!p.querySelector('.rt')){ var x=document.createElement('button'); x.type='button'; x.className='rt'; x.textContent='🎤 声でもう一度'; x.onclick=function(){ try{ localStorage.removeItem('vc-kbd'); }catch(e){} close(); open(); }; p.querySelector('.bt').appendChild(x); }
+      if(SRc&&!p.querySelector('.rt')){ var x=document.createElement('button'); x.type='button'; x.className='rt'; x.textContent='🎤 声でもう一度'; x.onclick=function(){ try{ localStorage.setItem('vc-kbd','0'); }catch(e){} close(); open(); }; p.querySelector('.bt').appendChild(x); }
       if(first) inp.focus(); };
     var kbOn=function(){ try{ localStorage.setItem('vc-kbd','1'); }catch(e){} };
     if(!SRc){ kb('⌨️ この端末では声の聞き取りを使えません',true); return; }
-    var mode=false; try{ mode=localStorage.getItem('vc-kbd')==='1'; }catch(e){}
+    // 'vc-kbd'：'1'＝キーボードのマイク、'0'＝声を試す。決めていなければ、iPhone のホーム画面ではキーボード（作業ボードと同じ）
+    var kv=null; try{ kv=localStorage.getItem('vc-kbd'); }catch(e){}
+    var ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1), home=false;
+    try{ home=!!(window.top.navigator.standalone||window.top.matchMedia('(display-mode: standalone)').matches); }catch(e){ home=!!navigator.standalone; }
+    var mode=kv==='1'||(kv!=='0'&&ios&&home);
     if(mode){ kb('⌨️ キーボードのマイクで話してください',true); return; }
     p.querySelector('b').textContent='🎤 マイクを準備しています…（作業ボードで行います）';
     var heard=false, fin=false, got=false, t1, t2, clr=function(){ clearTimeout(t1); clearTimeout(t2); };
