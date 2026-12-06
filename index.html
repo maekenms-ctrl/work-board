@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="83a8cff2cd">
+<meta name="ark-ver" content="1acf323963">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3553,7 +3553,8 @@ function _woPhWatch(jid){
       else if(p.up){ ch=true; }                     // ほかの端末で削除された
       else { out.push(p); _woPhUp(jid,p); }           // まだ共有していない写真（前からこの端末にあった写真など）
     }
-    for(const pid of Object.keys(cloud)){ const c=cloud[pid]; if(out.length>=WO_PHOTO_MAX) break; out.push({pid,d:c.d,tag:c.tag||'',up:true}); ch=true; }
+    // 12/7：共有にある写真は、30枚を超えていても隠さず全部出す（前は30枚で止めていたので、31枚目からが隠れていた。新しく撮る・入れるのは今までどおり30枚まで）
+    for(const pid of Object.keys(cloud)){ const c=cloud[pid]; out.push({pid,d:c.d,tag:c.tag||'',up:true}); ch=true; }
     if(ch){ WO_PHOTOS=out; woPhotosPut(jid,out).catch(()=>{}); woRenderPhotos(); }
   },err=>{ console.warn('photos',err); if(/permission/.test(String(err&&err.code))&&!WOPH.warned){ WOPH.warned=true; toast('写真の共有を読めません（Firestoreのルールに photos を追加してください）',8000); } });
 }
@@ -5199,7 +5200,7 @@ function woRenderPhotos(){
   g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=WO_PHOTOS.map((p,i)=>[p,i]).filter(([p])=>_woPhStgOf(_j,p)===x.k); return L.length?`<div class="wo-ph-gh" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
   const ns=WOPS.jid===(_woCurJob()||{}).id?WO_PHOTOS.filter(p=>WOPS.sel.has(p.pid)).length:0;
-  const c=document.getElementById('wo-ph-n'); if(c) c.textContent=`${WO_PHOTOS.length}／${WO_PHOTO_MAX}枚${ns?`・${ns}枚選択中`:''}`;
+  const c=document.getElementById('wo-ph-n'); if(c) c.textContent=`${WO_PHOTOS.length}／${WO_PHOTO_MAX}枚${WO_PHOTOS.length>WO_PHOTO_MAX?'（上限を超えています）':''}${ns?`・${ns}枚選択中`:''}`;
   const pb=document.querySelector('.ph-pc'); if(pb) pb.textContent=ns?`💾 選んだ${ns}枚をPCに保存`:'💾 PCに保存（まとめて）';
   clearTimeout(WO_SHARE._t); WO_SHARE._t=setTimeout(()=>_woPrepShare().catch(()=>{}),400);
 }
