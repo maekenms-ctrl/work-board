@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="ae1faacfb1">
+<meta name="ark-ver" content="83a8cff2cd">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2607,7 +2607,28 @@ function woCauOk(n){ const j=_woCurJob(); if(!j||!_woCau(j)) return; const o=j.c
 // 11/20：検査中（陸自で検査をしている間）。車検の欄のボタンで付けたり外したりする。一覧・配置図に札を出す
 function woKensaBar(j){ if(!j||j.archived||j.inChecked===false||!ydCats(j).includes('車検')) return '';
   return `<div class="wo-kzbar${j.kensaOut?' on':''}"><button type="button" onclick="woKensaOut()">🏛 ${j.kensaOut?`陸自で検査中${j.kensaOutAt?'（'+esc(_woMD(j.kensaOutAt))+'〜）':''}<small>戻ってきたら押して外す</small>`:'陸自で検査中にする'}</button></div>`; }
-function woKensaOut(){ const j=_woCurJob(); if(!j) return; j.kensaOut=!j.kensaOut; if(j.kensaOut) j.kensaOutAt=_woToday(); else delete j.kensaOutAt; woTouch(j,true); woRenderDetail(); woRenderList(); try{ ydRender(); }catch(e){} }
+function woKensaOut(){ const j=_woCurJob(); if(!j) return; j.kensaOut=!j.kensaOut; let msg='';
+  if(j.kensaOut){ j.kensaOutAt=_woToday(); msg=_woKzToOther(j); } else { delete j.kensaOutAt; msg=_woKzBack(j); }
+  woTouch(j,true); woRenderDetail(); woRenderList(); try{ ydRender(); }catch(e){} if(msg) toast(msg,5000); }
+// ── 12/7：陸自で検査中と配置図の「その他」を連動 ──
+//  ・検査中にする → 空いている最初の「その他」へ移す（元の置き場所を kzPrevSlot に覚える）
+//  ・検査中を外す → 元の置き場所へ戻す（ほかの車がいれば「未配置の車両」へ）
+//  ・配置図で「その他」以外の置き場所へ移す → 検査中を外す（「その他」どうし・未配置へ外すときは外さない）
+function _ydIsOther(sid){ const s=sid&&YARD.spaces.find(x=>x.id===sid); return !!(s&&(s.kind==='other'||/^その他/.test(s.name||''))); }
+function _ydOtherFree(jid){ return YARD.spaces.filter(s=>_ydIsOther(s.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name),'ja',{numeric:true})).find(s=>!_ydFull(s.id,String(jid)))||null; }
+function _woKzToOther(j){ if(_ydIsOther(j.slot)) return '';
+  if(!YARD.spaces.some(s=>_ydIsOther(s.id))) return '';
+  const s=_ydOtherFree(j.id); if(!s) return '「その他」の置き場所がいっぱいなので、配置図は動かしていません';
+  j.kzPrevSlot=j.slot||''; j.slot=s.id; j.slotNote='陸自で検査中'; const mm=_ydMergeLoaner(j,s.id);
+  return `配置図の「${s.name}」へ移しました`+(mm.length?'。'+mm.join('。'):''); }
+function _woKzBack(j){ const had=typeof j.kzPrevSlot==='string', p=j.kzPrevSlot; delete j.kzPrevSlot;
+  if(!had||!_ydIsOther(j.slot)) return '';   // 自動で移していない・もう別の所へ動かしてある
+  const s=p&&YARD.spaces.find(x=>x.id===p);
+  if(s&&!_ydFull(p,j.id)){ j.slot=p; j.slotNote=''; const mm=_ydMergeLoaner(j,p); return `配置図の元の「${s.name}」へ戻しました`+(mm.length?'。'+mm.join('。'):''); }
+  j.slot=''; j.slotNote='';
+  return s?`元の「${s.name}」に別の車があるので、「未配置の車両」に入れました`:'配置図の「未配置の車両」に戻しました'; }
+function _woKzAuto(j,sid){ if(!j||!j.kensaOut||!sid||_ydIsOther(sid)) return '';
+  j.kensaOut=false; delete j.kensaOutAt; delete j.kzPrevSlot; return '「陸自で検査中」を外しました'; }
 function _woKensaOn(j){ return !!(j&&j.kensaOut&&!j.archived&&ydCats(j).includes('車検')); }
 function woShakenText(j){ if(!ydCats(j).includes('車検')||!Array.isArray(j.shaken)) return ''; return WO_SHAKEN.filter(x=>j.shaken.includes(x.k)).map(x=>x.ic+x.n).join('・'); }
 // 一覧・作業指示書に出す文（例：オイル交換（エレメント要）・AC点検（ガス漏れ／蛍光剤あり））
@@ -5594,7 +5615,7 @@ function ydTapCar(e,id){ e.stopPropagation(); if(YD.edit||Date.now()-(YD.noClick
 // ── 入れ替え（11/9）：いっぱいの置き場所へ車を持っていくと、そこにあった車と場所を入れ替える（未配置の車なら、あった車は未配置へ）──
 function _ydSlotOf(k){ if(String(k).startsWith('lc:')) return (YARD.lpos||{})[String(k).slice(3)]||''; const j=_woJob(k); return j?(j.slot||''):''; }
 function _ydSetSlot(k,sid){ if(String(k).startsWith('lc:')){ const n=String(k).slice(3); YARD.lpos=YARD.lpos||{}; if(sid) YARD.lpos[n]=sid; else delete YARD.lpos[n]; _ydChanged(); return; }
-  const j=_woJob(k); if(!j) return; j.slot=sid||''; j.slotNote=''; _ydMergeLoaner(j,sid); woTouch(j,true); }
+  const j=_woJob(k); if(!j) return; j.slot=sid||''; j.slotNote=''; _ydMergeLoaner(j,sid); const kz=_woKzAuto(j,sid); if(kz) setTimeout(()=>toast(`${_woTitle(j)}：${kz}`,4500),1200); woTouch(j,true); }
 function _ydKeyName(k){ return String(k).startsWith('lc:')?(YD_XPIECES.some(x=>x.n===String(k).slice(3))?_ydPn(String(k).slice(3)):'代車 '+String(k).slice(3)):_woTitle(_woJob(k)||{}); }
 function ydSwap(a,b){
   if(SEC.ok&&!SEC.key){ toast('ロックを解除してから操作してください'); return; }
@@ -5647,7 +5668,7 @@ async function _ydMoveJob(jid,sid){
   const s=YARD.spaces.find(x=>x.id===sid);
   if(s&&s.memo){ const t=await askText(`${s.name}：車の場所をメモしてください`,j.slot===sid?(j.slotNote||''):'','例：裏の駐車場・提携工場'); if(t===null){ YD.carSel=null; ydRender(); return; } j.slotNote=t; }
   else j.slotNote='';
-  j.slot=sid||''; const mm=_ydMergeLoaner(j,sid); woTouch(j,true); YD.carSel=null;
+  j.slot=sid||''; const mm=_ydMergeLoaner(j,sid); const kz=_woKzAuto(j,sid); if(kz) mm.push(kz); woTouch(j,true); YD.carSel=null;
   if(s&&_ydJobsIn(sid).length>(s.cap||1)) toast(`${s.name}は台数（${s.cap||1}台）を超えています`,4000);
   else toast((s?`${_woTitle(j)} を「${s.name}」へ移動しました`:'配置から外しました')+(mm.length?'。'+mm.join('。'):''),mm.length?5500:3000);
   woRenderList(); ydRender(); if(WO_CUR===jid) woRenderDetail();
