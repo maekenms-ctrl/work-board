@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="8d934c19ac">
+<meta name="ark-ver" content="c1d55539f7">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1127,6 +1127,47 @@ setInterval(() => { if(S.tab==='today'){ loadSheetToday(); renderToday(); } }, 6
 
 window.__ARK = {diffJob, diffLoaner, diffEst, todayFromJob, plateNum, carLabel, S, push};
 boot();
+// ── 12/7 🎤 話して操作（お試し）：聞いた文を作業ボードへ渡す。読み取り・実行・確認は作業ボード（voice.js）が行う ──
+//  ・ARK（作業ボード＋通知）の中では、同じ画面の作業ボードに切り替えて行う。単独で開いているときは、作業ボードを開いて行う
+//  ・スプレッドシートの横のパネルでは出さない
+(function(){
+  if(inSheet()) return;
+  var SRc=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+  var st=document.createElement('style');
+  st.textContent='#vcn-btn{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));z-index:25;width:60px;height:60px;border-radius:50%;border:3px solid #111;background:#e4ff1a;color:#111;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation}'+
+    '#vcn-p{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;background:#14171c;color:#fff;border-top:3px solid #e4ff1a;padding:14px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.5 "Noto Sans JP",sans-serif}'+
+    '#vcn-p b{font-size:17px}#vcn-p .h{min-height:24px;font-size:19px;font-weight:800;color:#e4ff1a;margin:6px 0;word-break:break-all}#vcn-p small{display:block;color:#aab;font-size:12px}#vcn-p .w{color:#fca5a5}'+
+    '#vcn-p input{width:100%;box-sizing:border-box;font-size:17px;padding:9px;border-radius:10px;border:2px solid #3a3f46;background:#0d0f12;color:#fff;margin-top:6px}'+
+    '#vcn-p .bt{display:flex;gap:10px;margin-top:10px}#vcn-p button{flex:1;min-height:50px;border-radius:12px;border:2px solid #3a3f46;background:#2a2e36;color:#fff;font-size:16px;font-weight:800}#vcn-p button.ok{background:#e4ff1a;color:#111;border-color:#e4ff1a}';
+  document.head.appendChild(st);
+  var rec=null;
+  function stop(){ try{ if(rec){ rec.onend=null; rec.abort(); } }catch(e){} rec=null; }
+  function close(){ stop(); var p=document.getElementById('vcn-p'); if(p) p.remove(); }
+  function send(alts){ alts=alts.filter(Boolean); if(!alts.length) return; close();
+    if(IN_HUB) hubSend({ark:'voice', text:alts[0], alts:alts});
+    else window.open(APP_URL.wb+'#voice='+encodeURIComponent(alts.join('\n')), 'ark-wb'); }
+  function open(){
+    var p=document.createElement('div'); p.id='vcn-p';
+    p.innerHTML='<b>🎤 聞いています…（作業ボードで行います）</b><div class="h"></div>'+
+      '<small>例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 は今どこ？」</small>'+
+      '<small class="w">お客様のお名前は言わないでください</small>'+
+      '<input placeholder="文字で入れる（キーボードのマイクでも）" enterkeyhint="go"><div class="bt"><button type="button" class="ok">この文で実行</button><button type="button">やめる</button></div>';
+    document.body.appendChild(p);
+    var inp=p.querySelector('input'), bs=p.querySelectorAll('button');
+    bs[0].onclick=function(){ send([inp.value.trim()]); }; bs[1].onclick=close; inp.onfocus=stop;
+    inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); bs[0].click(); } };
+    if(!SRc){ p.querySelector('b').textContent='⌨️ この端末では声の聞き取りを使えません'; p.querySelector('.h').textContent='下の欄に入れてください（キーボードのマイクで話しても入ります）'; return; }
+    try{ rec=new SRc(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=5;
+      rec.onresult=function(e){ var r=e.results[e.results.length-1]; p.querySelector('.h').textContent=r[0].transcript;
+        if(r.isFinal){ var a=[]; for(var i=0;i<r.length;i++) a.push(r[i].transcript); stop(); send(a); } };
+      rec.onerror=function(e){ var h=p.querySelector('.h'); if(h) h.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'マイクを使えません（設定でマイクを許可してください）。下の欄に文字で入れてください':e.error==='no-speech'?'聞こえませんでした。もう一度 🎤 を押してください':'聞き取れませんでした（'+e.error+'）'; };
+      rec.onend=function(){ rec=null; };
+      rec.start(); }catch(e){ p.querySelector('.h').textContent='下の欄に入れてください'; }
+  }
+  var b=document.createElement('button'); b.type='button'; b.id='vcn-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤';
+  b.onclick=function(){ if(document.getElementById('vcn-p')) close(); else open(); };
+  document.body.appendChild(b);
+})();
 </script>
 <script>
 // ── 新しい版のお知らせ：GitHubのファイルが新しくなったら、画面の下に「更新する」を出す ──

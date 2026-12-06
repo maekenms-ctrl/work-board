@@ -1,0 +1,256 @@
+// voice.js — 声で作業ボードを動かす（お試し・第1段階：決まった言い方。AI は使わない＝料金なし）（12/7）
+//  ・聞き取りは端末に付いている音声入力（Web Speech API）。使えない端末では、文字で入れる欄（キーボードのマイクでも入れられる）
+//  ・読み上げは端末の speechSynthesis（無料）
+//  ・作業指示を変える操作（工程の完了・部品入荷・配置図の移動）は、必ず確認を出し「はい」で実行する
+//  ・画面を動かすだけの操作（作業指示を開く・項目へ飛ぶ・カメラ・今どこ？）は、確認なしですぐ行う
+//  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
+(function(){
+'use strict';
+var VC_VER='2026-12-07';
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
+var V={busy:false,rec:null,camOn:false,camRec:null};
+
+// ── 文字をそろえる ──
+function kata(s){ return String(s||'').replace(/[ぁ-ゖ]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)+0x60); }); }
+var KN={'〇':0,'零':0,'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+// 「六千七百八十五」→ 6785、「ろくななはちご」のような読みはそのまま（端末がふつうは数字で返す）
+function kanjiNum(s){
+  return String(s).replace(/[〇零一二三四五六七八九十百千]+/g,function(m){
+    if(!/[十百千]/.test(m)) return m.split('').map(function(c){ return KN[c]; }).join('');
+    var t=0,n=0; for(var i=0;i<m.length;i++){ var c=m[i];
+      if(c in KN) n=KN[c]; else { var u=c==='十'?10:c==='百'?100:1000; t+=(n||1)*u; n=0; } }
+    return String(t+n); });
+}
+function norm(s){ return kanjiNum(kata(String(s||'').normalize('NFKC'))).replace(/(\d),(?=\d{3})/g,'$1').replace(/[\s　、。．,.!！?？「」]/g,'').toUpperCase(); }
+
+// ── 言葉の辞書 ──
+var STEP_W=[['bankin',['鈑金','板金','バンキン','取替','取り替え','トリカエ']],['toso',['塗装','トソウ']],['migaki',['磨き','ミガキ','仕上げ','シアゲ']],
+  ['kumitsuke',['組付','組み付け','組付け','クミツケ']],['seibi',['整備','セイビ']],['shaken',['車検','シャケン']],['obd',['OBD','オービーディー','オービーデー','OBD点検']],
+  ['kensa',['洗車','センシャ','完成検査','カンセイケンサ']]];
+var SEC_W=[['steps',['工程','担当','コウテイ','タントウ']],['pay',['保険','ホケン','支払い','支払','シハライ','区分']],['parts',['部品','ブヒン','パーツ']],
+  ['photo',['写真','シャシン']],['area',['作業箇所','箇所','カショ']],['note',['注意事項','注意','チュウイ']],['src',['依頼元','イライモト']],
+  ['car',['車両','シャリョウ','車検証']],['loan',['代車','ダイシャ']],['sup',['ガラス','コーティング']],['aja',['立会い','立ち会い','タチアイ','AJ','エージェー']]];
+var DONE_W=['完了','カンリョウ','終わり','オワリ','終わった','オワッタ','済み','スミ','完成','終了'];
+var KANA_D={'1':['イチ'],'2':['ニ'],'3':['サン'],'4':['ヨン','シ'],'5':['ゴ'],'6':['ロク'],'7':['ナナ','シチ'],'8':['ハチ'],'9':['キュウ','ク'],'10':['ジュウ']};
+var KANA_P={'中':['ナカ','チュウ'],'北':['キタ','ホク'],'南':['ミナミ','ナン'],'東':['ヒガシ','トウ'],'西':['ニシ','セイ'],'寺横':['テラヨコ'],'その他':['ソノタ','ソノホカ'],'外':['ソト'],'前':['マエ'],'奥':['オク'],'裏':['ウラ'],'横':['ヨコ'],'駐車場':['チュウシャジョウ']};
+function has(t,ws){ for(var i=0;i<ws.length;i++) if(t.indexOf(norm(ws[i]))>=0) return ws[i]; return ''; }
+// 置き場所の名前の読み方：「中4」→ 中4・ナカ4・チュウ4・ナカヨン・チュウヨン…
+function spaceForms(name){
+  var n=norm(name), out=[n], m=String(name||'').normalize('NFKC').replace(/\s/g,'').match(/^(.*?)(\d{1,2})?$/), pre=m?m[1]:name, d=m&&m[2]?m[2]:'';
+  var pres=[norm(pre)]; Object.keys(KANA_P).forEach(function(k){ if(pre===k) pres=pres.concat(KANA_P[k]); });
+  var ds=d?[d].concat(KANA_D[d]||[]):[''];
+  pres.forEach(function(p){ ds.forEach(function(x){ out.push(norm(p+x)); }); });
+  return out.filter(function(x,i,a){ return x&&a.indexOf(x)===i; });
+}
+function findSpace(t){
+  var best=null,bl=0; ((G('YARD')||{}).spaces||[]).forEach(function(s){ spaceForms(s.name).forEach(function(f){ if(f.length>bl&&t.indexOf(f)>=0){ best=s; bl=f.length; } }); });
+  return best;
+}
+
+// ── 車を探す（工場にいる車＝納車済でない作業指示）──
+function G(n){   // 作業ボードの let/const の値は window から見えないので、名前で直接読む
+  try{ switch(n){ case 'JOBS': return JOBS; case 'YARD': return YARD; case 'WO_STEPS': return WO_STEPS; case 'M_TILES': return M_TILES; case 'WO_CUR': return WO_CUR; case 'SEC': return SEC; } }catch(e){}
+  return null; }
+function liveJobs(){ return (G('JOBS')||[]).filter(function(j){ return j&&!j.archived&&!j.deleted; }); }
+function plateDigits(j){ try{ return String(_ydPlate(j.plate)||'').replace(/\D/g,''); }catch(e){ return ''; } }
+function findCars(t){
+  var nums=(t.match(/\d{1,4}/g)||[]).filter(function(x){ return x.length>=1; });
+  var L=liveJobs(), byCar=L.filter(function(j){ var c=norm(j.car); return c&&c.length>=2&&t.indexOf(c)>=0; });
+  var hit=[];
+  for(var i=0;i<nums.length&&!hit.length;i++){ var n=nums[i]; hit=L.filter(function(j){ var p=plateDigits(j); return p&&p===n; }); }
+  if(hit.length>1&&byCar.length){ var h2=hit.filter(function(j){ return byCar.indexOf(j)>=0; }); if(h2.length) hit=h2; }
+  if(!hit.length&&byCar.length) hit=byCar;
+  return {list:hit,said:nums.length||byCar.length};
+}
+function slotName(j){ var s=j&&j.slot&&((G('YARD')||{}).spaces||[]).find(function(x){ return x.id===j.slot; }); return s?s.name:''; }
+function carLabel(j){ var p=plateDigits(j); return [j.car||'',p].filter(Boolean).join(' ')||(typeof _woTitle==='function'?_woTitle(j):'車'); }
+function stepName(k){ var s=(G('WO_STEPS')||[]).find(function(x){ return x.k===k; }); return s?s.n:k; }
+
+// ── 文を読んで、やることを決める ──
+function parse(raw){
+  var t=norm(raw); if(!t) return null;
+  var camOpen=!!document.getElementById('wo-cam');
+  if(camOpen&&/撮|トッテ|トル|シャッター|カシャ|パシャ/.test(t)) return {k:'shoot'};
+  if(camOpen&&/完了|カンリョウ|終ワリ|オワリ|閉ジ|トジ/.test(t)) return {k:'camdone'};
+  var car=findCars(t), st=null;
+  STEP_W.forEach(function(x){ if(!st&&has(t,x[1])) st=x[0]; });
+  var done=!!has(t,DONE_W);
+  if(/部品|ブヒン|パーツ/.test(t)&&/入荷|ニュウカ|届イ|トドイ|入ッタ|ハイッタ|来タ|キタ/.test(t)) return {k:'partsIn',car:car};
+  if(st&&done) return {k:'stepDone',car:car,step:st};
+  if(/ドコ|ドコ|場所ハ|バショハ|居ル|イル/.test(t)) return {k:'where',car:car};
+  if(/カメラ/.test(t)) return {k:'camera',car:car};
+  var sp=findSpace(t); if(sp&&(/[ヘニ]$|ヘ|移動|イドウ|動カシ|ウゴカシ|持ッテ|モッテ|置イ|オイ/.test(t)||car.said)) { if(car.said) return {k:'move',car:car,space:sp}; }
+  var sec=null; SEC_W.forEach(function(x){ if(!sec&&has(t,x[1])) sec=x[0]; });
+  if(sec) return {k:'sec',car:car,sec:sec};
+  if(car.said&&(/開|ヒラ|アケ|見セ|ミセ|出シテ|ダシテ|作業指示/.test(t)||car.list.length)) return {k:'open',car:car};
+  return null;
+}
+
+// ── 画面（聞いている・確認・選ぶ）──
+function locked(){ var S=G('SEC'); return !!(S&&S.ok&&!S.key); }
+function css(){ if(document.getElementById('vc-css')) return; var s=document.createElement('style'); s.id='vc-css';
+  s.textContent='#vc-btn{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(86px + env(safe-area-inset-bottom));z-index:9000;width:64px;height:64px;border-radius:50%;border:3px solid #111;background:#e4ff1a;color:#111;font-size:30px;box-shadow:0 4px 14px rgba(0,0,0,.5);cursor:pointer;touch-action:manipulation}'+
+  '@media(min-width:900px){#vc-btn{bottom:calc(20px + env(safe-area-inset-bottom))}}'+
+  'body.yd-on #vc-btn{bottom:calc(20px + env(safe-area-inset-bottom))}'+
+  '#vc-p{position:fixed;left:0;right:0;bottom:0;z-index:20500;background:#14171c;color:#fff;border-top:3px solid #e4ff1a;padding:14px 16px calc(16px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(0,0,0,.6);font-size:16px}'+
+  '#vc-p .vc-h{font-weight:900;font-size:18px;margin-bottom:6px;display:flex;align-items:center;gap:8px}'+
+  '#vc-p .vc-heard{min-height:24px;font-size:20px;font-weight:800;color:#e4ff1a;margin:6px 0;word-break:break-all}'+
+  '#vc-p .vc-ex{font-size:12px;color:#aab;line-height:1.6}#vc-p .vc-warn{font-size:12px;color:#fca5a5;margin-top:4px}'+
+  '#vc-p .vc-btns{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}#vc-p .vc-btns button{flex:1;min-height:52px;border-radius:12px;border:2px solid #3a3f46;background:#2a2e36;color:#fff;font-size:17px;font-weight:800;cursor:pointer;min-width:120px}'+
+  '#vc-p .vc-btns button.ok{background:#e4ff1a;color:#111;border-color:#e4ff1a}#vc-p input{width:100%;box-sizing:border-box;font-size:18px;padding:10px;border-radius:10px;border:2px solid #3a3f46;background:#0d0f12;color:#fff;margin-top:6px}'+
+  '#vc-p .vc-pick{display:flex;flex-direction:column;gap:8px;margin-top:8px}#vc-p .vc-pick button{min-height:52px;text-align:left;padding:8px 12px;border-radius:12px;border:2px solid #3a3f46;background:#2a2e36;color:#fff;font-size:16px;font-weight:700}'+
+  '#vc-p .vc-dot{width:12px;height:12px;border-radius:50%;background:#ef4444;animation:vcp 1s infinite}@keyframes vcp{50%{opacity:.25}}'+
+  '.wo-cam .vc-cam{background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.7);color:#fff;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:800;margin-left:auto;cursor:pointer}.wo-cam .vc-cam.on{background:#ef4444;border-color:#ef4444}';
+  document.head.appendChild(s); }
+function panel(html){ css(); var p=document.getElementById('vc-p'); if(!p){ p=document.createElement('div'); p.id='vc-p'; document.body.appendChild(p); } p.innerHTML=html; return p; }
+function close(){ stopRec(); var p=document.getElementById('vc-p'); if(p) p.remove(); }
+function say(t){ try{ if(!window.speechSynthesis) return Promise.resolve(); speechSynthesis.cancel(); return new Promise(function(res){ var u=new SpeechSynthesisUtterance(t); u.lang='ja-JP'; u.rate=1.1; u.onend=res; u.onerror=res; speechSynthesis.speak(u); setTimeout(res,Math.min(8000,600+t.length*180)); }); }catch(e){ return Promise.resolve(); } }
+var EX='例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」「6785 の保険」「カメラを開いて」「6785 は今どこ？」';
+
+// ── 聞く ──
+function stopRec(){ try{ if(V.rec){ V.rec.onend=null; V.rec.abort(); } }catch(e){} V.rec=null; }
+function listen(onText,opt){
+  opt=opt||{}; stopRec();
+  if(!SR){ return false; }
+  var r=new SR(); r.lang='ja-JP'; r.interimResults=true; r.maxAlternatives=5; r.continuous=false; V.rec=r; var got=false;
+  r.onresult=function(e){ var res=e.results[e.results.length-1]; var hd=document.querySelector('#vc-p .vc-heard'); if(hd) hd.textContent=res[0].transcript;
+    if(res.isFinal){ got=true; var alts=[]; for(var i=0;i<res.length;i++) alts.push(res[i].transcript); stopRec(); onText(alts); } };
+  r.onerror=function(e){ if(opt.quiet) return; var hd=document.querySelector('#vc-p .vc-heard');
+    if(hd) hd.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'マイクを使えません（設定でマイクを許可してください）。下の欄に文字で入れてください':e.error==='no-speech'?'聞こえませんでした。もう一度 🎤 を押してください':'聞き取れませんでした（'+e.error+'）'; };
+  r.onend=function(){ V.rec=null; if(!got&&opt.onNone) opt.onNone(); };
+  try{ r.start(); }catch(e){ return false; }
+  return true;
+}
+function start(){
+  if(locked()){ try{ toast('ロックを解除してから使ってください'); }catch(e){} return; }
+  var p=panel('<div class="vc-h"><span class="vc-dot"></span>🎤 聞いています…</div><div class="vc-heard"></div><div class="vc-ex">'+EX+'</div>'+
+    '<div class="vc-warn">お客様のお名前は言わないでください（声は Apple・Google のサーバーで文字にされることがあります）</div>'+
+    '<input id="vc-in" placeholder="文字で入れる（キーボードのマイクでも）" enterkeyhint="go"><div class="vc-btns"><button type="button" class="ok" id="vc-go">この文で実行</button><button type="button" id="vc-x">やめる</button></div>');
+  var inp=p.querySelector('#vc-in');
+  p.querySelector('#vc-x').onclick=close;
+  p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v){ stopRec(); run([v]); } };
+  inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); p.querySelector('#vc-go').click(); } };
+  inp.onfocus=stopRec;
+  if(!listen(function(alts){ run(alts); })){ p.querySelector('.vc-h').innerHTML='⌨️ この端末では声の聞き取りを使えません'; p.querySelector('.vc-heard').textContent='下の欄に入れてください（キーボードのマイクで話しても入ります）'; setTimeout(function(){ inp.focus(); },50); }
+}
+
+// ── 実行 ──
+function run(alts){
+  if(typeof alts==='string') alts=[alts];
+  var cmd=null,heard=alts[0]||'';
+  for(var i=0;i<alts.length&&!cmd;i++){ cmd=parse(alts[i]); if(cmd) heard=alts[i]; }
+  if(!cmd){ panel('<div class="vc-h">🤔 分かりませんでした</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">'+EX+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('分かりませんでした'); return; }
+  if(cmd.k==='shoot'){ var b=document.querySelector('#wo-cam .wo-cam-sh'); if(b) b.click(); close(); return; }
+  if(cmd.k==='camdone'){ var b2=document.querySelector('#wo-cam .wo-cam-ok'); if(b2) b2.click(); close(); return; }
+  if(cmd.car&&!cmd.car.list.length&&cmd.car.said){ panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）と車種で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('その車が見つかりません'); return; }
+  var needCar=cmd.k!=='camera'&&cmd.k!=='sec';
+  if(cmd.car&&cmd.car.list.length>1){ pick(cmd,heard); return; }
+  var j=cmd.car&&cmd.car.list[0];
+  if(!j&&!needCar){ j=typeof _woCurJob==='function'?_woCurJob():null; }
+  if(!j){ panel('<div class="vc-h">🚗 どの車か分かりません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">番号（下4桁）か車種も言ってください。'+EX+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('どの車か分かりません'); return; }
+  doCmd(cmd,j,heard);
+}
+function pick(cmd,heard){
+  var L=cmd.car.list;
+  var p=panel('<div class="vc-h">🚗 '+L.length+'台あります。どれですか？</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-pick">'+L.map(function(j,i){
+    var os=(Array.isArray(j.outsrc)&&j.outsrc[0])||''; return '<button type="button" data-i="'+i+'">'+esc(carLabel(j))+'　<small>'+esc([slotName(j)||'未配置',os].filter(Boolean).join('・'))+'</small></button>'; }).join('')+
+    '</div><div class="vc-btns"><button type="button" id="vc-x">やめる</button></div>');
+  p.querySelectorAll('.vc-pick button').forEach(function(b){ b.onclick=function(){ doCmd(cmd,L[+b.dataset.i],heard); }; });
+  p.querySelector('#vc-x').onclick=close;
+  say(L.length+'台あります。選んでください').then(function(){
+    if(!document.getElementById('vc-p')) return;
+    listen(function(alts){ for(var a=0;a<alts.length;a++){ var t=norm(alts[a]);   // 「中4の方」のように置き場所で選ぶ
+      var hit=L.filter(function(j){ var s=slotName(j); return s&&spaceForms(s).some(function(f){ return t.indexOf(f)>=0; }); });
+      if(hit.length===1){ doCmd(cmd,hit[0],heard); return; } } },{quiet:true});
+  });
+}
+function goSec(j,k){
+  try{ _woGoTab('wo'); }catch(e){}
+  if(G('WO_CUR')!==j.id) woOpen(j.id);
+  setTimeout(function(){ try{ _mSec(k); }catch(e){} },150);
+}
+function secName(k){ var t=(G('M_TILES')||[]).find(function(x){ return x.k===k; }); return t?t.n:k; }
+function confirmDo(text,fn){
+  var p=panel('<div class="vc-h">❓ 確認</div><div class="vc-heard" style="color:#fff">'+esc(text)+'</div><div class="vc-ex">「はい」と言うか、ボタンを押してください</div><div class="vc-btns"><button type="button" class="ok" id="vc-yes">はい</button><button type="button" id="vc-no">いいえ</button></div>');
+  var done=false; var yes=function(){ if(done) return; done=true; close(); fn(); }, no=function(){ if(done) return; done=true; close(); say('やめました'); };
+  p.querySelector('#vc-yes').onclick=yes; p.querySelector('#vc-no').onclick=no;
+  say(text).then(function(){ if(done||!document.getElementById('vc-p')) return;
+    listen(function(alts){ var t=norm(alts.join(' ')); if(/ハイ|ハイ|ＯＫ|OK|オーケー|オッケー|オ願イ|オネガイ|実行/.test(t)&&!/イイエ|イイエ|ダメ|ヤメ|ヤメ|違|チガ/.test(t)) yes(); else if(/イイエ|イイエ|ダメ|ヤメ|ヤメ|違|チガ|キャンセル/.test(t)) no(); },{quiet:true}); });
+}
+function doCmd(cmd,j,heard){
+  var lab=carLabel(j);
+  if(cmd.k==='open'){ close(); if(typeof woOpen==='function'){ try{ _woGoTab('wo'); }catch(e){} woOpen(j.id); } say(lab+'を開きました'); return; }
+  if(cmd.k==='sec'){ close(); goSec(j,cmd.sec); say(lab+'の'+secName(cmd.sec)); return; }
+  if(cmd.k==='where'){ var s=slotName(j); var t=s?lab+'は'+s+'です':lab+'は配置図に置かれていません';
+    panel('<div class="vc-h">📍 今どこ？</div><div class="vc-heard">'+esc(t)+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-map">配置図で見る</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-map').onclick=function(){ close(); try{ ydLocate(j.id); }catch(e){} }; document.getElementById('vc-x').onclick=close; say(t); return; }
+  if(cmd.k==='camera'){ close(); if(G('WO_CUR')!==j.id){ try{ _woGoTab('wo'); }catch(e){} woOpen(j.id); }
+    setTimeout(function(){ V.autoCam=true; try{ woCamOpen(); }catch(e){} },150); return; }
+  if(locked()){ close(); try{ toast('ロックを解除してから操作してください'); }catch(e){} return; }
+  if(cmd.k==='stepDone'){
+    var st=(j.steps||{})[cmd.step], nm=stepName(cmd.step);
+    if(!st||!st.need){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">この車には「'+esc(nm)+'」の工程がありません</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('この車には'+nm+'の工程がありません'); return; }
+    if(st.done){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">「'+esc(nm)+'」はもう完了です</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say(nm+'はもう完了です'); return; }
+    confirmDo(lab+' の '+nm+' を完了にしますか？',function(){
+      st.done=true; st.at=new Date().toISOString(); st.doneDate=_woToday();
+      woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
+      try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} say(nm+'を完了にしました'); });
+    return; }
+  if(cmd.k==='partsIn'){
+    var wait=(j.parts||[]).filter(function(p){ return p.status==='未発注'||p.status==='発注済'; });
+    confirmDo(lab+' の部品入荷を、ARK通知で全員に知らせますか？'+(wait.length?'（'+wait.map(function(p){ return p.name||'部品'; }).join('・')+' を入荷済にします）':''),function(){
+      wait.forEach(function(p){ p.status='入荷済'; }); j.partsInAt=new Date().toISOString();
+      woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
+      try{ toast(lab+'：部品入荷を知らせました',4000); }catch(e){} say('部品入荷を知らせました'); });
+    return; }
+  if(cmd.k==='move'){
+    var sp=cmd.space; if(j.slot===sp.id){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">もう「'+esc(sp.name)+'」にあります</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('もう'+sp.name+'にあります'); return; }
+    confirmDo(lab+' を 配置図の「'+sp.name+'」へ移しますか？',function(){ try{ ydMoveOrSwap(j.id,sp.id); }catch(e){ try{ ydMove(j.id,sp.id); }catch(_){} } say(sp.name+'へ移しました'); });
+    return; }
+}
+
+// ── カメラ：開いている間だけ「撮って」「シャッター」で撮る（🎤 声で撮る を押したとき・声でカメラを開いたとき）──
+function camLoop(){
+  if(!V.camOn||!document.getElementById('wo-cam')||!SR){ V.camOn=false; return; }
+  try{ var r=new SR(); r.lang='ja-JP'; r.interimResults=false; r.maxAlternatives=3; r.continuous=true; V.camRec=r;
+    r.onresult=function(e){ var res=e.results[e.results.length-1]; var t=''; for(var i=0;i<res.length;i++) t+=' '+res[i].transcript; t=norm(t);
+      if(/撮|トッテ|トル|シャッター|カシャ|パシャ/.test(t)){ var b=document.querySelector('#wo-cam .wo-cam-sh'); if(b) b.click(); }
+      else if(/完了|カンリョウ|終ワリ|オワリ|閉ジ|トジ/.test(t)){ var o=document.querySelector('#wo-cam .wo-cam-ok'); if(o) o.click(); } };
+    r.onerror=function(e){ if(e.error==='not-allowed'||e.error==='service-not-allowed'){ V.camOn=false; camBtn(); } };
+    r.onend=function(){ V.camRec=null; if(V.camOn) setTimeout(camLoop,250); };   // iPhone は数秒で止まるので、聞き直す
+    r.start(); }catch(e){ V.camOn=false; camBtn(); }
+}
+function camStop(){ V.camOn=false; try{ if(V.camRec){ V.camRec.onend=null; V.camRec.abort(); } }catch(e){} V.camRec=null; }
+function camBtn(){ var b=document.querySelector('#wo-cam .vc-cam'); if(b){ b.classList.toggle('on',V.camOn); b.textContent=V.camOn?'🎤 声で撮る：オン（「撮って」）':'🎤 声で撮る'; } }
+function camHook(){
+  if(typeof window.woCamOpen!=='function'||window.woCamOpen._vc) return;
+  var o=window.woCamOpen; window.woCamOpen=async function(){ var r=await o.apply(this,arguments);
+    var ov=document.getElementById('wo-cam'); if(!ov||!SR) { V.autoCam=false; return r; }
+    css(); var top=ov.querySelector('.wo-cam-top'); if(top&&!top.querySelector('.vc-cam')){ var b=document.createElement('button'); b.type='button'; b.className='vc-cam';
+      b.onclick=function(e){ e.stopPropagation(); if(V.camOn) camStop(); else { V.camOn=true; camLoop(); } camBtn(); }; top.appendChild(b); }
+    if(V.autoCam){ V.camOn=true; camLoop(); } V.autoCam=false; camBtn();
+    var mo=new MutationObserver(function(){ if(!document.getElementById('wo-cam')){ camStop(); mo.disconnect(); } }); mo.observe(document.body,{childList:true});
+    return r; };
+  window.woCamOpen._vc=true;
+}
+
+// ── ボタン・ほかの画面からの合図 ──
+function addBtn(){ if(document.getElementById('vc-btn')) return; css(); var b=document.createElement('button'); b.type='button'; b.id='vc-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤'; b.onclick=start; document.body.appendChild(b); place(); setInterval(place,800); addEventListener('resize',place); }
+// スマホ：下のボタンの列（#mact）・下の段（#mnav）に重ならないよう、そのすぐ上に置く
+function place(){ var b=document.getElementById('vc-btn'); if(!b) return; var top=innerHeight;
+  ['mnav','mact'].forEach(function(id){ var e=document.getElementById(id); if(!e) return; var r=e.getBoundingClientRect(); if(r.height>0&&r.top<top&&r.top>innerHeight/2) top=r.top; });
+  var v=top<innerHeight?(innerHeight-top+10)+'px':''; if(b.style.bottom!==v) b.style.bottom=v; }
+function fromHash(){ var m=String(location.hash||'').match(/[#&]voice=([^&]*)/); if(!m) return; var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
+  if(t) later(t.split('\n')); }
+// ロック解除・車の一覧が届くのを待ってから行う（ARK通知から新しく開いたとき。90秒まで）
+function later(alts){ var n=0; (function w(){ if((locked()||!liveJobs().length)&&n++<90){ setTimeout(w,1000); return; } run(alts); })(); }
+window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var m=e.data||{}; if(m.ark!=='voice'||!m.text) return; later(Array.isArray(m.alts)&&m.alts.length?m.alts:[m.text]); });
+window.addEventListener('hashchange',fromHash);
+function init(){ addBtn(); camHook(); fromHash(); }
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+window.ARKVOICE={ver:VC_VER,run:run,parse:parse,start:start,norm:norm,spaceForms:spaceForms};
+})();

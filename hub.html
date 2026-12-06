@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="d5845eb058">
+<meta name="ark-ver" content="ea204f8fa8">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1a1d21">
@@ -118,6 +118,11 @@
     }
     if(m.ark==='openHash' && m.hash){
       try{ $('board').contentWindow.location.hash=m.hash; }catch(err){ $('board').src='./index.html#'+m.hash; }
+      show('board');
+    }
+    // 12/7：ARK通知の 🎤 で聞いた文を、作業ボードへ渡して行う（声で作業ボードを動かす・お試し）
+    if(m.ark==='voice' && m.text){
+      try{ $('board').contentWindow.postMessage({ark:'voice',text:m.text,alts:m.alts||[]},location.origin); }catch(err){ $('board').src='./index.html#voice='+encodeURIComponent((m.alts&&m.alts.length?m.alts:[m.text]).join('\n')); }
       show('board');
     }
     if(m.ark==='openEst'){ window.open('https://maekenms-ctrl.github.io/estimate-tool/','_blank','noopener'); }
