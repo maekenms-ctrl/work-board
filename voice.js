@@ -6,7 +6,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07';
+var VC_VER='2026-12-07b';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={busy:false,rec:null,camOn:false,camRec:null};
 
@@ -111,19 +111,30 @@ var EX='例：「6785 鈑金 完了」「6785 部品入荷」「6785 中4へ」�
 function stopRec(){ try{ if(V.rec){ V.rec.onend=null; V.rec.abort(); } }catch(e){} V.rec=null; }
 function listen(onText,opt){
   opt=opt||{}; stopRec();
-  if(!SR){ return false; }
-  var r=new SR(); r.lang='ja-JP'; r.interimResults=true; r.maxAlternatives=5; r.continuous=false; V.rec=r; var got=false;
-  r.onresult=function(e){ var res=e.results[e.results.length-1]; var hd=document.querySelector('#vc-p .vc-heard'); if(hd) hd.textContent=res[0].transcript;
-    if(res.isFinal){ got=true; var alts=[]; for(var i=0;i<res.length;i++) alts.push(res[i].transcript); stopRec(); onText(alts); } };
-  r.onerror=function(e){ if(opt.quiet) return; var hd=document.querySelector('#vc-p .vc-heard');
-    if(hd) hd.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'マイクを使えません（設定でマイクを許可してください）。下の欄に文字で入れてください':e.error==='no-speech'?'聞こえませんでした。もう一度 🎤 を押してください':'聞き取れませんでした（'+e.error+'）'; };
-  r.onend=function(){ V.rec=null; if(!got&&opt.onNone) opt.onNone(); };
-  try{ r.start(); }catch(e){ return false; }
+  if(!SR||(opt.quiet&&kbdMode())){ return false; }   // 声が動かない端末では、確認の「はい」もボタンで
+  var r=new SR(); r.lang='ja-JP'; r.interimResults=true; r.maxAlternatives=5; r.continuous=false; V.rec=r; var got=false, heard=false, fin=false;
+  var hh=function(t){ var h=document.querySelector('#vc-p .vc-h'); if(h&&!opt.quiet) h.innerHTML=t; };
+  // 12/7：iPhone のホーム画面から開いた ARK では、聞き取りが始まらないまま止まることがある → 数秒で見切って、キーボードのマイクに切り替える
+  var stuck=function(why){ if(fin||got) return; fin=true; stopRec(); if(opt.onStuck) opt.onStuck(why); };
+  var t1=setTimeout(function(){ if(!heard) stuck('nomic'); },4000), t2=setTimeout(function(){ stuck('noresult'); },12000);
+  var clr=function(){ clearTimeout(t1); clearTimeout(t2); };
+  r.onaudiostart=function(){ heard=true; hh('<span class="vc-dot"></span>🎤 話してください'); };
+  r.onspeechstart=function(){ hh('<span class="vc-dot"></span>🎤 聞き取っています…'); };
+  r.onresult=function(e){ var res=e.results[e.results.length-1]; var hd=document.querySelector('#vc-p .vc-heard'); if(hd&&!opt.quiet) hd.textContent=res[0].transcript;
+    if(res.isFinal){ got=true; fin=true; clr(); var alts=[]; for(var i=0;i<res.length;i++) alts.push(res[i].transcript); stopRec(); onText(alts); } };
+  r.onerror=function(e){ clr(); if(fin) return; if(e.error==='aborted') return;
+    if(e.error==='no-speech'){ fin=true; if(!opt.quiet){ var hd=document.querySelector('#vc-p .vc-heard'); if(hd) hd.textContent='聞こえませんでした。もう一度 🎤 を押すか、下の欄に入れてください'; hh('🎤 止まりました'); } return; }
+    stuck(e.error); };
+  r.onend=function(){ V.rec=null; clr(); if(!got&&!fin&&!heard) stuck('end'); };
+  try{ r.start(); }catch(e){ clr(); return false; }
   return true;
 }
+function kbdMode(){ try{ return localStorage.getItem('vc-kbd')==='1'; }catch(e){ return false; } }
+function setKbd(on){ try{ if(on) localStorage.setItem('vc-kbd','1'); else localStorage.removeItem('vc-kbd'); }catch(e){} }
+var KBD_MSG='下の欄を押して、キーボードの 🎤（右下のマイク）で話してください。話し終わったら「この文で実行」';
 function start(){
   if(locked()){ try{ toast('ロックを解除してから使ってください'); }catch(e){} return; }
-  var p=panel('<div class="vc-h"><span class="vc-dot"></span>🎤 聞いています…</div><div class="vc-heard"></div><div class="vc-ex">'+EX+'</div>'+
+  var p=panel('<div class="vc-h"><span class="vc-dot"></span>🎤 マイクを準備しています…</div><div class="vc-heard"></div><div class="vc-ex">'+EX+'</div>'+
     '<div class="vc-warn">お客様のお名前は言わないでください（声は Apple・Google のサーバーで文字にされることがあります）</div>'+
     '<input id="vc-in" placeholder="文字で入れる（キーボードのマイクでも）" enterkeyhint="go"><div class="vc-btns"><button type="button" class="ok" id="vc-go">この文で実行</button><button type="button" id="vc-x">やめる</button></div>');
   var inp=p.querySelector('#vc-in');
@@ -131,7 +142,15 @@ function start(){
   p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v){ stopRec(); run([v]); } };
   inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); p.querySelector('#vc-go').click(); } };
   inp.onfocus=stopRec;
-  if(!listen(function(alts){ run(alts); })){ p.querySelector('.vc-h').innerHTML='⌨️ この端末では声の聞き取りを使えません'; p.querySelector('.vc-heard').textContent='下の欄に入れてください（キーボードのマイクで話しても入ります）'; setTimeout(function(){ inp.focus(); },50); }
+  var kbd=function(head,first){ p.querySelector('.vc-h').innerHTML=head; p.querySelector('.vc-heard').textContent=KBD_MSG;
+    if(SR&&!p.querySelector('#vc-retry')){ var b=document.createElement('button'); b.type='button'; b.id='vc-retry'; b.textContent='🎤 声でもう一度試す'; b.onclick=function(){ setKbd(false); start(); }; p.querySelector('.vc-btns').appendChild(b); }
+    if(first) inp.focus(); };
+  // 前に声の聞き取りが動かなかった端末は、最初からキーボードのマイクで（押したその場で欄を選ぶと、キーボードが出る）
+  if(!SR){ kbd('⌨️ この端末では声の聞き取りを使えません',true); return; }
+  if(kbdMode()){ kbd('⌨️ キーボードのマイクで話してください',true); return; }
+  var ok=listen(function(alts){ run(alts); },{onStuck:function(why){ if(!document.getElementById('vc-p')) return;
+    setKbd(true); kbd('⌨️ この画面では声の聞き取りが動きませんでした'+(why==='not-allowed'||why==='service-not-allowed'?'（マイク・音声入力が許可されていません）':''),false); }});
+  if(!ok){ setKbd(true); kbd('⌨️ この画面では声の聞き取りを使えません',true); }
 }
 
 // ── 実行 ──

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="c1d55539f7">
+<meta name="ark-ver" content="2a89605256">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1138,7 +1138,7 @@ boot();
     '#vcn-p{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;background:#14171c;color:#fff;border-top:3px solid #e4ff1a;padding:14px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.5 "Noto Sans JP",sans-serif}'+
     '#vcn-p b{font-size:17px}#vcn-p .h{min-height:24px;font-size:19px;font-weight:800;color:#e4ff1a;margin:6px 0;word-break:break-all}#vcn-p small{display:block;color:#aab;font-size:12px}#vcn-p .w{color:#fca5a5}'+
     '#vcn-p input{width:100%;box-sizing:border-box;font-size:17px;padding:9px;border-radius:10px;border:2px solid #3a3f46;background:#0d0f12;color:#fff;margin-top:6px}'+
-    '#vcn-p .bt{display:flex;gap:10px;margin-top:10px}#vcn-p button{flex:1;min-height:50px;border-radius:12px;border:2px solid #3a3f46;background:#2a2e36;color:#fff;font-size:16px;font-weight:800}#vcn-p button.ok{background:#e4ff1a;color:#111;border-color:#e4ff1a}';
+    '#vcn-p .bt{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}#vcn-p button{flex:1;min-height:50px;border-radius:12px;border:2px solid #3a3f46;background:#2a2e36;color:#fff;font-size:16px;font-weight:800}#vcn-p button.ok{background:#e4ff1a;color:#111;border-color:#e4ff1a}';
   document.head.appendChild(st);
   var rec=null;
   function stop(){ try{ if(rec){ rec.onend=null; rec.abort(); } }catch(e){} rec=null; }
@@ -1156,13 +1156,28 @@ boot();
     var inp=p.querySelector('input'), bs=p.querySelectorAll('button');
     bs[0].onclick=function(){ send([inp.value.trim()]); }; bs[1].onclick=close; inp.onfocus=stop;
     inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); bs[0].click(); } };
-    if(!SRc){ p.querySelector('b').textContent='⌨️ この端末では声の聞き取りを使えません'; p.querySelector('.h').textContent='下の欄に入れてください（キーボードのマイクで話しても入ります）'; return; }
+    // 12/7：iPhone のホーム画面の ARK では聞き取りが始まらないことがある → 数秒で見切り、キーボードのマイクへ（作業ボードと同じ覚え方 vc-kbd）
+    var kb=function(head,first){ p.querySelector('b').textContent=head; p.querySelector('.h').textContent='下の欄を押して、キーボードの 🎤（右下のマイク）で話してください。話し終わったら「この文で実行」';
+      if(SRc&&!p.querySelector('.rt')){ var x=document.createElement('button'); x.type='button'; x.className='rt'; x.textContent='🎤 声でもう一度'; x.onclick=function(){ try{ localStorage.removeItem('vc-kbd'); }catch(e){} close(); open(); }; p.querySelector('.bt').appendChild(x); }
+      if(first) inp.focus(); };
+    var kbOn=function(){ try{ localStorage.setItem('vc-kbd','1'); }catch(e){} };
+    if(!SRc){ kb('⌨️ この端末では声の聞き取りを使えません',true); return; }
+    var mode=false; try{ mode=localStorage.getItem('vc-kbd')==='1'; }catch(e){}
+    if(mode){ kb('⌨️ キーボードのマイクで話してください',true); return; }
+    p.querySelector('b').textContent='🎤 マイクを準備しています…（作業ボードで行います）';
+    var heard=false, fin=false, got=false, t1, t2, clr=function(){ clearTimeout(t1); clearTimeout(t2); };
+    var stuck=function(why){ if(fin||got) return; fin=true; clr(); stop(); if(!document.getElementById('vcn-p')) return; kbOn();
+      kb('⌨️ この画面では声の聞き取りが動きませんでした'+(why==='not-allowed'||why==='service-not-allowed'?'（マイク・音声入力が許可されていません）':''),false); };
     try{ rec=new SRc(); rec.lang='ja-JP'; rec.interimResults=true; rec.maxAlternatives=5;
+      rec.onaudiostart=function(){ heard=true; p.querySelector('b').textContent='🎤 話してください（作業ボードで行います）'; };
       rec.onresult=function(e){ var r=e.results[e.results.length-1]; p.querySelector('.h').textContent=r[0].transcript;
-        if(r.isFinal){ var a=[]; for(var i=0;i<r.length;i++) a.push(r[i].transcript); stop(); send(a); } };
-      rec.onerror=function(e){ var h=p.querySelector('.h'); if(h) h.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'マイクを使えません（設定でマイクを許可してください）。下の欄に文字で入れてください':e.error==='no-speech'?'聞こえませんでした。もう一度 🎤 を押してください':'聞き取れませんでした（'+e.error+'）'; };
-      rec.onend=function(){ rec=null; };
-      rec.start(); }catch(e){ p.querySelector('.h').textContent='下の欄に入れてください'; }
+        if(r.isFinal){ got=true; fin=true; clr(); var a=[]; for(var i=0;i<r.length;i++) a.push(r[i].transcript); stop(); send(a); } };
+      rec.onerror=function(e){ clr(); if(fin||e.error==='aborted') return;
+        if(e.error==='no-speech'){ fin=true; var h=p.querySelector('.h'); if(h) h.textContent='聞こえませんでした。もう一度 🎤 を押すか、下の欄に入れてください'; return; }
+        stuck(e.error); };
+      rec.onend=function(){ rec=null; clr(); if(!got&&!fin&&!heard) stuck('end'); };
+      t1=setTimeout(function(){ if(!heard) stuck('nomic'); },4000); t2=setTimeout(function(){ stuck('noresult'); },12000);
+      rec.start(); }catch(e){ kbOn(); kb('⌨️ この画面では声の聞き取りを使えません',true); }
   }
   var b=document.createElement('button'); b.type='button'; b.id='vcn-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤';
   b.onclick=function(){ if(document.getElementById('vcn-p')) close(); else open(); };
