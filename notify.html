@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="0b333d434e">
+<meta name="ark-ver" content="0a9dc59152">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1160,8 +1160,16 @@ boot();
     var inp=p.querySelector('input'), bs=p.querySelectorAll('button');
     bs[0].onclick=function(){ send([inp.value.trim()]); }; bs[1].onclick=close; inp.onfocus=stop;
     inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); bs[0].click(); } };
+    // 12/7：キーボードのマイクで入れた文は、入力が止まって約1.2秒たったら自動で送る（数字か、決まった言葉があるときだけ）
+    (function(){ var tm=null, comp=false;
+      var sched=function(){ clearTimeout(tm); var v=inp.value.trim(); if(!v||comp) return;
+        tm=setTimeout(function(){ if(comp||inp.value.trim()!==v||!document.getElementById('vcn-p')) return;
+          if(!/[0-9０-９]|完了|入荷|どこ|ドコ|工程|保険|部品|開/.test(v)) return; inp.blur(); send([v]); },1200); };
+      inp.addEventListener('compositionstart',function(){ comp=true; clearTimeout(tm); });
+      inp.addEventListener('compositionend',function(){ comp=false; sched(); });
+      inp.addEventListener('input',function(e){ if(e.isComposing) return; sched(); }); })();
     // 12/7：iPhone のホーム画面の ARK では聞き取りが始まらないことがある → 数秒で見切り、キーボードのマイクへ（作業ボードと同じ覚え方 vc-kbd）
-    var kb=function(head,first){ p.querySelector('b').textContent=head; p.querySelector('.h').textContent='下の欄を押して、キーボードの 🎤（右下のマイク）で話してください。話し終わったら「この文で実行」';
+    var kb=function(head,first){ p.querySelector('b').textContent=head; p.querySelector('.h').textContent='キーボードの 🎤（右下のマイク）で話してください。話し終わると、少しして自動で送ります';
       if(SRc&&!p.querySelector('.rt')){ var x=document.createElement('button'); x.type='button'; x.className='rt'; x.textContent='🎤 声でもう一度'; x.onclick=function(){ try{ localStorage.setItem('vc-kbd','0'); }catch(e){} close(); open(); }; p.querySelector('.bt').appendChild(x); }
       if(first) inp.focus(); };
     var kbOn=function(){ try{ localStorage.setItem('vc-kbd','1'); }catch(e){} };

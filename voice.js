@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07d';
+var VC_VER='2026-12-07e';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -153,7 +153,18 @@ function iosHome(){ try{ var ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(
 // 'vc-kbd'：'1'＝キーボードのマイク、'0'＝声の聞き取りを試す（「声でもう一度試す」を押した）。決めていなければ、iPhone のホーム画面ではキーボード
 function kbdMode(){ var v=null; try{ v=localStorage.getItem('vc-kbd'); }catch(e){} return v==='1'||(v!=='0'&&iosHome()); }
 function setKbd(on){ try{ localStorage.setItem('vc-kbd',on?'1':'0'); }catch(e){} }
-var KBD_MSG='下の欄を押して、キーボードの 🎤（右下のマイク）で話してください。話し終わったら「この文で実行」';
+var KBD_MSG='キーボードの 🎤（右下のマイク）で話してください。話し終わると、少しして自動で行います';
+// 12/7：キーボードのマイクで入れた文は、入力が止まって約1.2秒たったら自動で行う（「この文で実行」を押さなくてよい）
+//  ・変換中（手で打っている途中）は待つ。分からない文のときは、自動では行わない（押せば行う）
+function autoGo(inp,ok,go){
+  var tm=null, comp=false, last='';
+  var hint=function(t){ var h=document.querySelector('#vc-p .vc-heard'); if(h) h.textContent=t; };
+  var sched=function(){ clearTimeout(tm); var v=inp.value.trim(); if(!v||comp) return; last=v;
+    tm=setTimeout(function(){ if(comp||inp.value.trim()!==last||!document.body.contains(inp)) return; if(!ok(last)) return; hint('「'+last+'」を行います'); inp.blur(); go(last); },1200); };
+  inp.addEventListener('compositionstart',function(){ comp=true; clearTimeout(tm); });
+  inp.addEventListener('compositionend',function(){ comp=false; sched(); });
+  inp.addEventListener('input',function(e){ if(e.isComposing) return; sched(); });
+}
 function start(){
   if(locked()){ try{ toast('ロックを解除してから使ってください'); }catch(e){} return; }
   var p=panel('<div class="vc-h"><span class="vc-dot"></span>🎤 マイクを準備しています…</div><div class="vc-heard"></div><div class="vc-ex">'+EX+'</div>'+
@@ -164,6 +175,7 @@ function start(){
   p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v){ stopRec(); run([v]); } };
   inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); p.querySelector('#vc-go').click(); } };
   inp.onfocus=stopRec;
+  autoGo(inp,function(v){ return !!parse(v)||findCars(norm(v)).list.length>0; },function(v){ stopRec(); run([v]); });
   var kbd=function(head,first){ p.querySelector('.vc-h').innerHTML=head; p.querySelector('.vc-heard').textContent=KBD_MSG;
     if(SR&&!p.querySelector('#vc-retry')){ var b=document.createElement('button'); b.type='button'; b.id='vc-retry'; b.textContent='🎤 声でもう一度試す'; b.onclick=function(){ setKbd(false); start(); }; p.querySelector('.vc-btns').appendChild(b); }
     if(first) inp.focus(); };
@@ -205,6 +217,7 @@ function askCar(cmd){
   p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v) answer([v]); };
   inp.onkeydown=function(e){ if(e.key==='Enter'){ e.preventDefault(); p.querySelector('#vc-go').click(); } };
   inp.onfocus=stopRec;
+  autoGo(inp,function(v){ return findCars(norm(v)).list.length>0; },function(v){ answer([v]); });
   say('どの車ですか？').then(function(){ if(done||!document.getElementById('vc-p')||kbdMode()) return;
     listen(function(alts){ answer(alts); },{onStuck:function(){ var h=document.querySelector('#vc-p .vc-heard'); if(h&&!done) h.textContent='下の欄を押して、キーボードの 🎤 で答えてください'; }}); });
 }
