@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07h';
+var VC_VER='2026-12-07i';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -206,7 +206,7 @@ function start(){
 }
 
 // ── 実行 ──
-function run(alts){
+function run(alts,pre){
   if(typeof alts==='string') alts=[alts];
   var cmd=null,heard=alts[0]||'';
   for(var i=0;i<alts.length&&!cmd;i++){ cmd=parse(alts[i]); if(cmd) heard=alts[i]; }
@@ -222,7 +222,7 @@ function run(alts){
   var j=cmd.car&&cmd.car.list[0];
   if(!j&&!needCar){ j=typeof _woCurJob==='function'?_woCurJob():null; }
   if(!j){ askCar(cmd); return; }   // 車を言わなかった → 「どの車ですか？」と聞く
-  doCmd(cmd,j,heard);
+  doCmd(cmd,j,heard,!!pre);   // 1台に決まったときだけ、Siri の「はい」で確認を省く
 }
 // 「どの車ですか？」と聞いて、答え（番号・車種）の車で行う。声が使えない端末では、欄に入れる
 function askCar(cmd){
@@ -274,14 +274,21 @@ function goSec(j,k){
   setTimeout(function(){ try{ _mSec(k); }catch(e){} },150);
 }
 function secName(k){ var t=(G('M_TILES')||[]).find(function(x){ return x.k===k; }); return t?t.n:k; }
-function confirmDo(text,fn){
+// pre＝Siri のショートカットで「はい」を言ってある（#ok=1）→ 確認を出さずに行い、「元に戻す」を出す。12/7
+function confirmDo(text,fn,undo,pre){
+  if(pre){ fn(); var dn=text.replace(/ますか？/,'ました');
+    var q=panel('<div class="vc-h">✅ 行いました</div><div class="vc-heard" style="color:#fff">'+esc(dn)+'</div><div class="vc-btns">'+(undo?'<button type="button" id="vc-undo">↩ 元に戻す</button>':'')+'<button type="button" class="ok" id="vc-x">閉じる</button></div>');
+    var tm=setTimeout(function(){ if(document.getElementById('vc-undo')) close(); },30000);
+    q.querySelector('#vc-x').onclick=function(){ clearTimeout(tm); close(); };
+    if(undo) q.querySelector('#vc-undo').onclick=function(){ clearTimeout(tm); close(); try{ undo(); }catch(e){ console.warn(e); } say('元に戻しました'); };
+    return; }
   var p=panel('<div class="vc-h">❓ 確認</div><div class="vc-heard" style="color:#fff">'+esc(text)+'</div><div class="vc-ex">「はい」と言うか、ボタンを押してください</div><div class="vc-btns"><button type="button" class="ok" id="vc-yes">はい</button><button type="button" id="vc-no">いいえ</button></div>');
   var done=false; var yes=function(){ if(done) return; done=true; close(); fn(); }, no=function(){ if(done) return; done=true; close(); say('やめました'); };
   p.querySelector('#vc-yes').onclick=yes; p.querySelector('#vc-no').onclick=no;
   say(text).then(function(){ if(done||!document.getElementById('vc-p')) return;
     listen(function(alts){ var t=norm(alts.join(' ')); if(/ハイ|ハイ|ＯＫ|OK|オーケー|オッケー|オ願イ|オネガイ|実行/.test(t)&&!/イイエ|イイエ|ダメ|ヤメ|ヤメ|違|チガ/.test(t)) yes(); else if(/イイエ|イイエ|ダメ|ヤメ|ヤメ|違|チガ|キャンセル/.test(t)) no(); },{quiet:true}); });
 }
-function doCmd(cmd,j,heard){
+function doCmd(cmd,j,heard,pre){
   var lab=carLabel(j);
   if(cmd.k==='open'){ close(); if(typeof woOpen==='function'){ try{ _woGoTab('wo'); }catch(e){} woOpen(j.id); } say(lab+'を開きました'); return; }
   if(cmd.k==='sec'){ close(); goSec(j,cmd.sec); say(lab+'の'+secName(cmd.sec)); return; }
@@ -297,21 +304,28 @@ function doCmd(cmd,j,heard){
     var st=(j.steps||{})[cmd.step], nm=stepName(cmd.step);
     if(!st||!st.need){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">この車には「'+esc(nm)+'」の工程がありません</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('この車には'+nm+'の工程がありません'); return; }
     if(st.done){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">「'+esc(nm)+'」はもう完了です</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say(nm+'はもう完了です'); return; }
+    var old={done:st.done,at:st.at,doneDate:st.doneDate};
     confirmDo(lab+' の '+nm+' を完了にしますか？',function(){
       st.done=true; st.at=new Date().toISOString(); st.doneDate=_woToday();
       woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
-      try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} say(nm+'を完了にしました'); });
+      try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} say(nm+'を完了にしました'); },
+      function(){ ['done','at','doneDate'].forEach(function(k){ if(old[k]===undefined) delete st[k]; else st[k]=old[k]; });
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：'+nm+'の完了を元に戻しました',4000); }catch(e){} },pre);
     return; }
   if(cmd.k==='partsIn'){
-    var wait=(j.parts||[]).filter(function(p){ return p.status==='未発注'||p.status==='発注済'; });
+    var wait=(j.parts||[]).filter(function(p){ return p.status==='未発注'||p.status==='発注済'; }), oldIn=j.partsInAt, oldSt=wait.map(function(p){ return p.status; });
     confirmDo(lab+' の部品入荷を、ARK通知で全員に知らせますか？'+(wait.length?'（'+wait.map(function(p){ return p.name||'部品'; }).join('・')+' を入荷済にします）':''),function(){
       wait.forEach(function(p){ p.status='入荷済'; }); j.partsInAt=new Date().toISOString();
       woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
-      try{ toast(lab+'：部品入荷を知らせました',4000); }catch(e){} say('部品入荷を知らせました'); });
+      try{ toast(lab+'：部品入荷を知らせました',4000); }catch(e){} say('部品入荷を知らせました'); },
+      function(){ wait.forEach(function(p,i){ p.status=oldSt[i]; }); if(oldIn===undefined) delete j.partsInAt; else j.partsInAt=oldIn;
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：部品の状態を元に戻しました（送った通知は残ります）',5000); }catch(e){} },pre);
     return; }
   if(cmd.k==='move'){
     var sp=cmd.space; if(j.slot===sp.id){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">もう「'+esc(sp.name)+'」にあります</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('もう'+sp.name+'にあります'); return; }
-    confirmDo(lab+' を 配置図の「'+sp.name+'」へ移しますか？',function(){ try{ ydMoveOrSwap(j.id,sp.id); }catch(e){ try{ ydMove(j.id,sp.id); }catch(_){} } say(sp.name+'へ移しました'); });
+    var o=j.slot||'', occ=liveJobs().filter(function(x){ return x!==j&&x.slot===sp.id; }).map(function(x){ return x.id; });
+    confirmDo(lab+' を 配置図の「'+sp.name+'」へ移しますか？',function(){ try{ ydMoveOrSwap(j.id,sp.id); }catch(e){ try{ ydMove(j.id,sp.id); }catch(_){} } say(sp.name+'へ移しました'); },
+      function(){ try{ if(o) ydMoveOrSwap(j.id,o); else ydMove(j.id,''); occ.forEach(function(id){ var x=liveJobs().find(function(y){ return y.id===id; }); if(x&&x.slot!==sp.id) ydMove(id,sp.id); }); }catch(e){ console.warn(e); } },pre);
     return; }
 }
 
@@ -324,11 +338,11 @@ function place(){ var b=document.getElementById('vc-btn'); if(!b) return; var to
   var hide=[].some.call(document.querySelectorAll('.vc-inline'),function(e){ return e.getBoundingClientRect().height>0; }); var d=hide?'none':''; if(b.style.display!==d) b.style.display=d; if(hide) return;
   ['mnav','mact'].forEach(function(id){ var e=document.getElementById(id); if(!e) return; var r=e.getBoundingClientRect(); if(r.height>0&&r.top<top&&r.top>innerHeight/2) top=r.top; });
   var v=top<innerHeight?(innerHeight-top+10)+'px':''; if(b.style.bottom!==v) b.style.bottom=v; }
-function fromHash(){ var m=String(location.hash||'').match(/[#&]voice=([^&]*)/); if(!m) return; var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }
+function fromHash(){ var hs=String(location.hash||''), m=hs.match(/[#&]voice=([^&]*)/); if(!m) return; var ok=/[#&]ok=1(&|$)/.test(hs); var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }
   try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
-  if(t) later(t.split('\n')); }
+  if(t) later(t.split('\n'),ok); }
 // ロック解除・車の一覧が届くのを待ってから行う（ARK通知から新しく開いたとき。90秒まで）
-function later(alts){ var n=0; (function w(){ if((locked()||!liveJobs().length)&&n++<90){ setTimeout(w,1000); return; } run(alts); })(); }
+function later(alts,ok){ var n=0; (function w(){ if((locked()||!liveJobs().length)&&n++<90){ setTimeout(w,1000); return; } run(alts,ok); })(); }
 window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var m=e.data||{}; if(m.ark!=='voice'||!m.text) return; later(Array.isArray(m.alts)&&m.alts.length?m.alts:[m.text]); });
 window.addEventListener('hashchange',fromHash);
 function init(){ addBtn(); fromHash(); }
