@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07j';
+var VC_VER='2026-12-07k';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -104,22 +104,53 @@ function parse(raw){
   var t=norm(raw); if(!t) return null;
   var car=findCars(t), st=null;
   STEP_W.forEach(function(x){ if(!st&&has(t,x[1])) st=x[0]; });
-  var done=!!has(t,DONE_W), next=!!has(t,NEXT_W);
-  // 12/7：「19 入庫済みにして」が「済み」＝完了と読まれ、鈑金が完了になっていた → 入庫は先に読む
-  if(/入庫|ニュウコ|入コ|到着|トウチャク|着イタ|ツイタ|来マシタ|キマシタ/.test(t)&&!/予定|ヨテイ/.test(t)) return {k:'checkIn',car:car};
+  var done=!!has(t,DONE_W), next=!!has(t,NEXT_W), strong=!!has(t,DONE_W.filter(function(w){ return !/^(済み|スミ)$/.test(w); }));
   if(/納車|ノウシャ|出庫|シュッコ/.test(t)) return car.said?{k:'menu',car:car}:null;   // 納車・出庫は声では行わない（ボタンを出すだけ）
-  if(/部品|ブヒン|パーツ|物品/.test(t)&&/入荷|ニュウカ|届イ|トドイ|入ッタ|ハイッタ|来タ|キタ/.test(t)) return {k:'partsIn',car:car};
-  if(st&&done) return {k:'stepDone',car:car,step:st};
-  if(!st&&(done||next)&&car.said) return {k:'stepDone',car:car,step:'next'};   // 「6785 完了」「6785 次の工程」→ 今の工程を完了
-  if(/ドコ|場所ハ|バショハ|居ル|イル/.test(t)) return {k:'where',car:car};
+  // 12/7：当てはまる操作を全部数え、2つ以上なら行わずにボタンを出す（「入庫済み」が「完了」と読まれた件の再発防止）
+  var c=[];
+  if(/入庫|ニュウコ|入コ|到着|トウチャク|着イタ|ツイタ|来マシタ|キマシタ/.test(t)&&!/予定|ヨテイ/.test(t)) c.push({k:'checkIn',car:car});
+  if(/部品|ブヒン|パーツ|物品/.test(t)&&/入荷|ニュウカ|届イ|トドイ|入ッタ|ハイッタ|来タ|キタ/.test(t)) c.push({k:'partsIn',car:car});
+  if(st&&done) c.push({k:'stepDone',car:car,step:st});
+  else if(!st&&(strong||next)&&car.said) c.push({k:'stepDone',car:car,step:'next'});   // 「6785 完了」→ 今の工程（「済み」だけでは行わない）
+  if(/ドコ|場所ハ|バショハ|居ル|イル/.test(t)) c.push({k:'where',car:car});
   var sx=car.spaces||[], sp=null; if(car.bySpace){ if(sx.length>=2) sp=sx[sx.length-1].s; } else if(sx.length) sp=sx[sx.length-1].s;   // 「中4の車を北2へ」→ 北2 へ
-  if(sp&&sp!==car.bySpace) return {k:'move',car:car,space:sp};   // 車を言わない「中4へ」→「どの車ですか？」
+  if(sp&&sp!==car.bySpace) c.push({k:'move',car:car,space:sp});   // 車を言わない「中4へ」→「どの車ですか？」
+  if(c.length>1) return car.said?{k:'menu',car:car,unsure:true}:null;
+  if(c.length===1) return c[0];
   var sec=null; SEC_W.forEach(function(x){ if(!sec&&has(t,x[1])) sec=x[0]; });
   if(sec) return {k:'sec',car:car,sec:sec};
   if(car.said&&/開|ヒラ|アケ|見セ|ミセ|出シテ|ダシテ|作業指示/.test(t)) return {k:'open',car:car};
   if(car.said) return {k:'menu',car:car};   // 車だけ言った → その車でできることのボタン
   return null;
 }
+
+// ── AI の通訳（Claude Haiku。別の Apps Script「声の通訳」）12/7 ──
+//  ・URL は作業ボードの設定（配置図の共有設定 YARD.vt）に入れる。チームにログインしている端末だけが読める
+//  ・送るのは話した文だけ。答えは決まった形（action・num・model・step・at・to・sec）で、作業ボードが本当にある車・工程かを確かめて使う
+function vtUrl(){ var Y=G('YARD'); return (Y&&typeof Y.vt==='string'&&/^https:\/\/script\.google(usercontent)?\.com\//.test(Y.vt))?Y.vt:''; }
+function vtAsk(text){
+  var u=vtUrl(); if(!u||!window.fetch) return Promise.resolve(null);
+  var ac=window.AbortController?new AbortController():null, tm=setTimeout(function(){ try{ ac&&ac.abort(); }catch(e){} },7000);
+  return fetch(u+(u.indexOf('?')>=0?'&':'?')+'text='+encodeURIComponent(String(text||'').slice(0,200)),{cache:'no-store',redirect:'follow',signal:ac?ac.signal:undefined})
+    .then(function(r){ return r.json(); }).then(function(j){ clearTimeout(tm); return j&&j.ok&&j.r&&j.r.action?j.r:null; })
+    .catch(function(e){ clearTimeout(tm); console.warn('声の通訳',e); return null; });
+}
+var VT_ACT={checkIn:1,partsIn:1,where:1,open:1,menu:1,stepDone:1,nextDone:1,move:1,sec:1};
+function fromAI(r){
+  if(!r||!VT_ACT[r.action]) return null;
+  var ct=[r.num||'',r.model||''].join(' ').trim(), car;
+  if(ct) car=findCars(norm(ct));
+  else if(r.at){ var a=findSpace(norm(r.at)); car=a?{list:liveJobs().filter(function(j){ return j.slot===a.id; }),said:1,bySpace:a,spaces:[]}:{list:[],said:1}; }
+  else car={list:[],said:0};
+  switch(r.action){
+    case 'stepDone': return (WO_STEPS_K().indexOf(r.step)>=0)?{k:'stepDone',car:car,step:r.step}:(car.said?{k:'menu',car:car}:null);
+    case 'nextDone': return {k:'stepDone',car:car,step:'next'};
+    case 'move': var sp=findSpace(norm(r.to||'')); return sp?{k:'move',car:car,space:sp}:(car.said?{k:'menu',car:car}:null);
+    case 'sec': return r.sec?{k:'sec',car:car,sec:r.sec}:(car.said?{k:'menu',car:car}:null);
+    default: return {k:r.action,car:car};
+  }
+}
+function WO_STEPS_K(){ return (G('WO_STEPS')||[]).map(function(x){ return x.k; }); }
 
 // ── 画面（聞いている・確認・選ぶ）──
 function locked(){ var S=G('SEC'); return !!(S&&S.ok&&!S.key); }
@@ -209,10 +240,15 @@ function start(){
 }
 
 // ── 実行 ──
-function run(alts,pre){
+function run(alts,pre,ai){
   if(typeof alts==='string') alts=[alts];
+  // 通訳が設定されていれば、先に AI に読ませる（7秒で返らなければ、ふだんの読み方で）
+  if(ai===undefined&&vtUrl()&&alts.length){ panel('<div class="vc-h">🤖 考えています…</div><div class="vc-heard">'+esc(alts[0])+'</div>');
+    vtAsk(alts[0]).then(function(r){ run(alts,false,r||null); }); return; }   // 作業ボードで読んだ結果は Siri で確かめていないので、確認を出す
   var cmd=null,heard=alts[0]||'';
-  for(var i=0;i<alts.length&&!cmd;i++){ cmd=parse(alts[i]); if(cmd) heard=alts[i]; }
+  if(ai){ cmd=fromAI(ai); if(!cmd&&ai.action==='unknown'){ var cu=findCars(norm(alts[0]||'')); if(cu.list.length) cmd={k:'menu',car:cu,unsure:true}; } }
+  else for(var i=0;i<alts.length&&!cmd;i++){ cmd=parse(alts[i]); if(cmd) heard=alts[i]; }
+  if(ai&&!cmd&&ai.action==='unknown') alts=[];   // AI が分からないときは、ふだんの読み方で勝手に行わない
   if(!cmd){ for(var a=0;a<alts.length&&!cmd;a++){ var c0=findCars(norm(alts[a])); if(c0.list.length){ cmd={k:'menu',car:c0}; heard=alts[a]; } } }   // 車だけ分かった → その車のボタン
   if(!cmd){ panel('<div class="vc-h">🤔 分かりませんでした</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">'+EX+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
     document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('分かりませんでした'); return; }
@@ -225,7 +261,7 @@ function run(alts,pre){
   var j=cmd.car&&cmd.car.list[0];
   if(!j&&!needCar){ j=typeof _woCurJob==='function'?_woCurJob():null; }
   if(!j){ askCar(cmd); return; }   // 車を言わなかった → 「どの車ですか？」と聞く
-  doCmd(cmd,j,heard,!!pre);   // 1台に決まったときだけ、Siri の「はい」で確認を省く
+  doCmd(cmd,j,heard,!!pre&&!cmd.unsure);   // 1台に決まったときだけ、Siri の「はい」で確認を省く
 }
 // 「どの車ですか？」と聞いて、答え（番号・車種）の車で行う。声が使えない端末では、欄に入れる
 function askCar(cmd){
@@ -350,14 +386,14 @@ function place(){ var b=document.getElementById('vc-btn'); if(!b) return; var to
   var hide=[].some.call(document.querySelectorAll('.vc-inline'),function(e){ return e.getBoundingClientRect().height>0; }); var d=hide?'none':''; if(b.style.display!==d) b.style.display=d; if(hide) return;
   ['mnav','mact'].forEach(function(id){ var e=document.getElementById(id); if(!e) return; var r=e.getBoundingClientRect(); if(r.height>0&&r.top<top&&r.top>innerHeight/2) top=r.top; });
   var v=top<innerHeight?(innerHeight-top+10)+'px':''; if(b.style.bottom!==v) b.style.bottom=v; }
-function fromHash(){ var hs=String(location.hash||''), m=hs.match(/[#&]voice=([^&]*)/); if(!m) return; var ok=/[#&]ok=1(&|$)/.test(hs); var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }
+function fromHash(){ var hs=String(location.hash||''), m=hs.match(/[#&]voice=([^&]*)/); if(!m) return; var ok=/[#&]ok=1(&|$)/.test(hs), am=hs.match(/[#&]ai=([^&]*)/), ai; if(am){ try{ ai=JSON.parse(decodeURIComponent(am[1])); }catch(e){ ai=undefined; } } var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }
   try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; }
-  if(t) later(t.split('\n'),ok); }
+  if(t) later(t.split('\n'),ok,ai); }
 // ロック解除・車の一覧が届くのを待ってから行う（ARK通知から新しく開いたとき。90秒まで）
-function later(alts,ok){ var n=0; (function w(){ if((locked()||!liveJobs().length)&&n++<90){ setTimeout(w,1000); return; } run(alts,ok); })(); }
+function later(alts,ok,ai){ var n=0; (function w(){ if((locked()||!liveJobs().length)&&n++<90){ setTimeout(w,1000); return; } run(alts,ok,ai); })(); }
 window.addEventListener('message',function(e){ if(e.origin!==location.origin) return; var m=e.data||{}; if(m.ark!=='voice'||!m.text) return; later(Array.isArray(m.alts)&&m.alts.length?m.alts:[m.text]); });
 window.addEventListener('hashchange',fromHash);
 function init(){ addBtn(); fromHash(); }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
-window.ARKVOICE={ver:VC_VER,run:run,parse:parse,start:start,norm:norm,spaceForms:spaceForms};
+window.ARKVOICE={ver:VC_VER,run:run,parse:parse,fromAI:fromAI,vtUrl:vtUrl,start:start,norm:norm,spaceForms:spaceForms};
 })();

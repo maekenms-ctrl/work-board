@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="6314d490d6">
+<meta name="ark-ver" content="21337e5639">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -16,7 +16,7 @@
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <!-- 代車カレンダー（作業ボード・見積りツールの共通ファイル。読めなくても作業ボードはふだんどおり動く） -->
 <script src="loaner-cal.js?v=2026-12-02"></script>
-<script src="voice.js?v=2026-12-07j" defer></script>
+<script src="voice.js?v=2026-12-07k" defer></script>
 <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <link id="pwa-icon" rel="icon" type="image/png" href="icon-192.png">
 <style>
@@ -1465,6 +1465,12 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
       <div id="sheet-st" style="font-size:12px;margin-bottom:6px"></div>
       <button type="button" class="btn" onclick="if(LB.sheetUrl){_lbSheetLoad();toast('入庫管理表を確認しています…');}else toast('入庫管理表が設定されていません（見積りツールの設定で連動してください）',6000)">🔄 今すぐ確認</button>
     </div>
+    <div class="sg"><h3>🎤 声の通訳（AI）</h3>
+      <div class="sg-note">話した文を AI（Claude Haiku）が読み、「どの車・何をするか」に直します。別に作った Apps Script「ARK 声の通訳」のウェブアプリの URL を入れて「保存」を押すと、チーム全員の作業ボードで使われます。送るのは話した文だけです（お客様のお名前は話さないでください）。空にして保存すると、AI を使わない読み方に戻ります。</div>
+      <input id="vt-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;margin-bottom:6px" autocomplete="off">
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" onclick="vtSave()">保存</button><button type="button" class="btn" onclick="vtTry()">ためす</button><button type="button" class="btn" onclick="vtCopy()">📋 Siri 用の URL をコピー</button></div>
+      <div id="vt-st" style="font-size:12px;margin-top:6px;color:var(--muted)"></div>
+    </div>
     <div class="sg"><h3>チーム共有 <span id="cloud-badge" style="font-size:12px;color:var(--muted)"></span></h3>
       <div class="sg-note">ログインすると、同じチームの全端末で作業指示・車両配置・写真を共有します（お客様名は共有しません。部品伝票はチームで共有し、端末には残しません）。</div>
       <div id="cloud-login-box">
@@ -1802,6 +1808,7 @@ async function cloudLogout(){
 
 // ─── 設定タブ ───────────────────────────────────────
 function renderSettings(){
+  try{ vtPaint(); }catch(e){}
   const st=document.getElementById('cloud-badge'); if(!st) return;
   const u=CLOUD.user;
   document.getElementById('cloud-login-box').style.display=u?'none':'block';
@@ -2228,7 +2235,7 @@ async function ydRestoreBak(auto){ const b=_ydBakGet(); if(!b){ toast('この端
   const names=b.spaces.map(x=>x.name).slice(0,8).join('・')+(b.spaces.length>8?' ほか':'');
   if(!await askConfirm(`${auto?'配置図のレイアウトが、トラブルで標準のレイアウトに戻されています。\n':''}この端末に残っている前のレイアウト（${new Date(b.at).toLocaleString('ja-JP')}・置き場所${b.spaces.length}か所：${names}）に戻しますか？\n（全員の配置図が変わります。車の置き場所の記録はそのままなので、元の場所に戻ります）`,'戻す')) return;
   YARD.spaces=b.spaces; _ydChanged(); ydRender(); toast('レイアウトを戻しました'); }
-function _ydLoadLocal(){ try{ const y=JSON.parse(_lsGet('wo-yard')||'null'); if(y) _ydRenameKeys(y); if(y&&Array.isArray(y.spaces)){ YARD={spaces:_ydMigrate(y.spaces,y.v),lpos:y.lpos||{},pmemo:y.pmemo||{},lret:y.lret||{},staff:y.staff||[],shide:y.shide||{},xfDone:y.xfDone&&typeof y.xfDone==='object'?y.xfDone:{},ins:Array.isArray(y.ins)?y.ins:[],chassis:y.chassis&&typeof y.chassis==='object'?y.chassis:{},coat:Array.isArray(y.coat)?y.coat:[],updated:y.updated||'',v:YD_VER}; if(y.v!==YD_VER) _ydSaveLocal(); } }catch(e){} }
+function _ydLoadLocal(){ try{ const y=JSON.parse(_lsGet('wo-yard')||'null'); if(y) _ydRenameKeys(y); if(y&&Array.isArray(y.spaces)){ YARD={spaces:_ydMigrate(y.spaces,y.v),lpos:y.lpos||{},pmemo:y.pmemo||{},lret:y.lret||{},staff:y.staff||[],shide:y.shide||{},xfDone:y.xfDone&&typeof y.xfDone==='object'?y.xfDone:{},ins:Array.isArray(y.ins)?y.ins:[],chassis:y.chassis&&typeof y.chassis==='object'?y.chassis:{},coat:Array.isArray(y.coat)?y.coat:[],vt:typeof y.vt==='string'?y.vt:'',updated:y.updated||'',v:YD_VER}; if(y.v!==YD_VER) _ydSaveLocal(); } }catch(e){} }
 // 変更を保存（入力中はまとめて0.6秒後）
 function woTouch(j,now){
   j.updatedAt=new Date().toISOString();
@@ -2542,7 +2549,7 @@ function woCloudStart(){
       if(first&&_ydIsDefault(v.spaces)){ const bk=!_ydIsDefault(YARD.spaces)&&YARD.spaces.length?{spaces:YARD.spaces,at:YARD.updated||new Date().toISOString()}:_ydBakGet();
         if(bk){ _lsSet('wo-yard-bak',JSON.stringify(bk)); if(!WOC._askBak){ WOC._askBak=true; setTimeout(()=>ydRestoreBak(true),1200); } } }
       else if(!_ydIsDefault(v.spaces)) setTimeout(_ydBakSave,0);
-      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],coatMig:v.coatMig||'',updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
+      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],coatMig:v.coatMig||'',vt:typeof v.vt==='string'?v.vt:'',updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
     else if(first){ _ydCloudPut(); }
     try{ _woXferBadge(); if(document.getElementById('wo-xf-ov')) woXferRender(); }catch(e){}
     WOC._forceR=true; _woRenderSoon();   // 押している最中は待ってから描く
@@ -5407,6 +5414,11 @@ async function _woShareHtml(html,fname,title){
 // ── 車両配置 ──
 function _ydKind(k){ return YD_KINDS.find(x=>x.k===k)||YD_KINDS[YD_KINDS.length-1]; }
 function _ydJobsIn(id){ return JOBS.filter(j=>!j.archived&&j.slot===id); }
+// 声の通訳（AI）の URL：配置図の共有設定に入れて、チーム全員で使う（12/7）
+function vtPaint(){ const i=document.getElementById('vt-url'), st=document.getElementById('vt-st'); if(!i) return; if(document.activeElement!==i) i.value=YARD.vt||''; if(st) st.textContent=YARD.vt?'使っています':'使っていません（AI なしの読み方）'; }
+function vtSave(){ const i=document.getElementById('vt-url'); const v=String(i&&i.value||'').trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(v)){ toast('ウェブアプリの URL（https://script.google.com/macros/s/…/exec）を入れてください',5000); return; } YARD.vt=v; _ydChanged(); vtPaint(); toast(v?'声の通訳を使います（全員の端末に入ります）':'声の通訳を止めました',4000); }
+function vtCopy(){ if(!YARD.vt){ toast('先に URL を保存してください'); return; } const u=YARD.vt+'?text='; const ok=()=>toast('コピーしました。ショートカットの「URLの内容を取得」の URL 欄に貼り付けてください',5000); if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,()=>prompt('この文字をコピーしてください',u)); else prompt('この文字をコピーしてください',u); }
+async function vtTry(){ const st=document.getElementById('vt-st'); if(!YARD.vt){ toast('先に URL を保存してください'); return; } if(st) st.textContent='ためしています…'; try{ const r=await fetch(YARD.vt+'?text='+encodeURIComponent('1234 鈑金 完了'),{cache:'no-store',redirect:'follow'}); const j=await r.json(); if(st) st.textContent=j.ok?('OK：「1234 鈑金 完了」→ '+(j.r&&j.r.say||'')):('うまくいきません：'+(j.say||j.error||'')); }catch(e){ if(st) st.textContent='つながりません：'+_netMsg(e); } }
 function _ydChanged(){ YARD.updated=new Date().toISOString(); _ydSaveLocal(); _ydBakSave(); clearTimeout(YD._t); YD._pend=true; YD._t=setTimeout(()=>{ YD._pend=false; _ydCloudPut(); },400); }
 // 配置図の表示（区分×段階を色の濃淡と文字で）
 const YD_CATS=['鈑金','整備','車検','その他'];
