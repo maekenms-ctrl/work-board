@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="cb297b545e">
+<meta name="ark-ver" content="fb39a21871">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -456,6 +456,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-tag.stok{background:#1e8e3e;color:#fff;}
 .selbtn.wo-st-ok.on{background:#1e8e3e;border-color:#1e8e3e;color:#fff;}
 .selbtn.wo-st-no.on{background:transparent;border-color:#ffb020;color:#ffb020;}
+.wo-tag.stmid{background:transparent;color:#4ea3ff;border:1px solid #4ea3ff;}
+.selbtn.wo-st-mid.on{background:#2f7fd8;border-color:#2f7fd8;color:#fff;}
 .wo-tag.late{background:#ff4d4d;color:#fff;}
 .wo-tag.today{background:#e4ff1a;color:#111;}
 .wo-sec{font-size:12px;font-weight:700;color:var(--muted);letter-spacing:.08em;margin:16px 0 8px;display:flex;align-items:center;gap:8px;}
@@ -3730,7 +3732,7 @@ async function woPartsIn(){
 // お支払い区分：自費と保険など、複数を選べる（「自費・車両保険」のように保存）
 function _woPays(j){ return String(j.pay||'').split('・').filter(Boolean); }
 function woPay(k){ const j=_woCurJob(); if(!j) return; const a=_woPays(j); const i=a.indexOf(k); if(i>=0) a.splice(i,1); else a.push(k); j.pay=WO_PAY.filter(x=>a.includes(x)).concat(a.filter(x=>!WO_PAY.includes(x))).join('・'); woTouch(j,true); woRenderDetail(); woRenderList(); }
-// 写真・協定の 未完／完了（作業前の一覧に出す）
+// 写真・協定の 未完／完了（作業前の一覧に出す）。協定は 未完／提出中／完了／不要（12/7 提出中を追加）
 function woSt(f,v){ const j=_woCurJob(); if(!j) return; if(v==='未完') delete j[f]; else j[f]=v;
   if(f==='kyotei'){ if(v==='完了'){ if(!j.kyoteiDate) j.kyoteiDate=_woToday(); } else delete j.kyoteiDate; }   // 協定日（11/19）：「完了」を押した日を自動で記録。未完・不要に戻すと消す
   woTouch(j,true); woRenderDetail(); woRenderList(); }
@@ -4136,7 +4138,7 @@ function _woStTags(j){
   const t=[];
   if(j.photoTaken!==false) t.push(j.phSt==='完了'?'<span class="wo-tag stok">作業前写真 完了</span>':'<span class="wo-tag stno">作業前写真 未完</span>');
   const need=_woNeedKyotei(j)&&j.kyotei!=='不要';
-  if(need) t.push(j.kyotei==='完了'?'<span class="wo-tag stok">協定 完了</span>':'<span class="wo-tag stno">協定 未完</span>');
+  if(need) t.push(j.kyotei==='完了'?'<span class="wo-tag stok">協定 完了</span>':j.kyotei==='提出中'?'<span class="wo-tag stmid">協定 提出中</span>':'<span class="wo-tag stno">協定 未完</span>');
   return t.join('');
 }
 function woFilter(f){ WO_FILTER=f; woRenderList(); }
@@ -5016,7 +5018,7 @@ function _woRenderDetail(box){
   </div>
   <div class="wo-inl" style="margin-top:8px">
     <div class="field half"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>
-    ${_woNeedKyotei(j)?`<div class="field half"><label>協定</label><div class="check-group"><button type="button" class="selbtn wo-st-no${!j.kyotei||j.kyotei==='未完'?' on':''}" onclick="woSt('kyotei','未完')">未完</button><button type="button" class="selbtn wo-st-ok${j.kyotei==='完了'?' on':''}" onclick="woSt('kyotei','完了')">完了</button><button type="button" class="selbtn${j.kyotei==='不要'?' on':''}" onclick="woSt('kyotei','不要')">不要</button></div>${j.kyotei==='完了'&&j.kyoteiDate?`<div style="margin-top:6px;font-size:13px;color:var(--muted)">協定日：${esc(j.kyoteiDate.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))}</div>`:''}</div>`:''}
+    ${_woNeedKyotei(j)?`<div class="field half"><label>協定</label><div class="check-group"><button type="button" class="selbtn wo-st-no${!j.kyotei||j.kyotei==='未完'?' on':''}" onclick="woSt('kyotei','未完')">未完</button><button type="button" class="selbtn wo-st-mid${j.kyotei==='提出中'?' on':''}" onclick="woSt('kyotei','提出中')">提出中</button><button type="button" class="selbtn wo-st-ok${j.kyotei==='完了'?' on':''}" onclick="woSt('kyotei','完了')">完了</button><button type="button" class="selbtn${j.kyotei==='不要'?' on':''}" onclick="woSt('kyotei','不要')">不要</button></div>${j.kyotei==='完了'&&j.kyoteiDate?`<div style="margin-top:6px;font-size:13px;color:var(--muted)">協定日：${esc(j.kyoteiDate.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))}</div>`:''}</div>`:''}
     ${woInsHtml(j)}
   </div>
   </div><div class="wo-two-r">
