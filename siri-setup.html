@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="ark-ver" content="5fe5d8329c">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>iPhone の準備（Siri で作業ボード）</title>
+<style>
+  body{font-family:-apple-system,"Hiragino Sans",sans-serif;margin:0;padding:16px 14px 60px;background:#f4f5f7;color:#222;line-height:1.6;font-size:17px}
+  h1{font-size:21px;margin:4px 0 12px}
+  h2{font-size:18px;margin:0 0 8px}
+  .card{background:#fff;border-radius:12px;padding:14px;margin:0 0 14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  ol{padding-left:1.4em;margin:6px 0}
+  li{margin:4px 0}
+  b{color:#0a5bd3}
+  .btn{display:block;width:100%;box-sizing:border-box;text-align:center;font-size:17px;font-weight:600;padding:13px;border:0;border-radius:10px;background:#0a7cff;color:#fff;text-decoration:none;margin:8px 0}
+  .btn.sub{background:#e8eefc;color:#0a5bd3}
+  .url{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:#f0f2f5;border-radius:8px;padding:8px;word-break:break-all}
+  .warn{background:#fff4d6;border:1px solid #f0c24b;border-radius:10px;padding:10px;margin:0 0 14px;display:none}
+  .ok{color:#0a8a3a;font-weight:600}
+  table{border-collapse:collapse;width:100%;font-size:15px}
+  td{border-top:1px solid #e3e5e8;padding:6px 4px;vertical-align:top}
+  input{font-size:20px;padding:8px;width:7em;border:1px solid #bbb;border-radius:8px}
+  .note{font-size:14px;color:#666}
+</style>
+</head>
+<body>
+<h1>📱 iPhone の準備<br><span style="font-size:16px;font-weight:normal">Siri で作業ボードを動かす</span></h1>
+
+<div class="warn" id="inApp">この画面は <b>Safari</b> で開いてください。<br>（ホーム画面の ARK の中では、ショートカットの準備ができません）</div>
+
+<div class="card">
+  <h2>① Safari の作業ボードを準備（1回だけ）</h2>
+  <ol>
+    <li>下のボタンで、Safari に作業ボードを開きます。</li>
+    <li>暗証番号を入れて、ロックを解除します。</li>
+    <li>「⚙️ 設定」で、ARK と同じようにログインします。</li>
+    <li>作業中の車が出たら OK です。この画面に戻ります。</li>
+  </ol>
+  <a class="btn" href="index.html" target="_blank" rel="noopener">作業ボードを Safari で開く</a>
+</div>
+
+<div class="card">
+  <h2>② ショートカットを作る</h2>
+  <p class="note">ほかの iPhone で作ってあれば、その iPhone から「iCloud リンク」を送ってもらうだけで済みます（下の ★）。</p>
+  <ol>
+    <li>「<b>ショートカット</b>」アプリ → 右上の「<b>＋</b>」</li>
+    <li>「アクションを追加」→「<b>音声入力</b>」で検索 →「<b>テキストを音声入力</b>」
+      <br><span class="note">▶ を押して：言語「日本語」、聞き取りを停止「一時停止後」</span></li>
+    <li>「<b>エンコード</b>」で検索 →「<b>URLをエンコード</b>」</li>
+    <li>「<b>URL</b>」で検索 →「<b>URL</b>」<br>
+      欄を押して、下のボタンでコピーした文字を<b>貼り付け</b>ます。</li>
+  </ol>
+  <div class="url" id="u"></div>
+  <button class="btn" id="copy">この URL をコピー</button>
+  <div id="copied" class="ok" style="display:none">コピーしました。ショートカットの URL 欄に貼り付けてください。</div>
+  <ol start="5">
+    <li>貼った文字の<b>いちばん最後</b>（= のあと）を押し、キーボードの上の候補から「<b>URLエンコードされたテキスト</b>」を選びます。</li>
+    <li>「<b>URLを開く</b>」で検索 →「<b>URLを開く</b>」</li>
+    <li>いちばん上の名前を「<b>作業ボード</b>」にして、「<b>完了</b>」</li>
+  </ol>
+  <table>
+    <tr><td>1</td><td>テキストを音声入力</td><td>日本語・一時停止後</td></tr>
+    <tr><td>2</td><td>URLをエンコード</td><td>音声入力されたテキスト</td></tr>
+    <tr><td>3</td><td>URL</td><td>上の URL ＋ URLエンコードされたテキスト</td></tr>
+    <tr><td>4</td><td>URLを開く</td><td>URL</td></tr>
+  </table>
+  <p class="note">★ ほかの iPhone へ送るとき：ショートカットアプリで「作業ボード」を長押し →「共有」→「iCloud リンクをコピー」→ LINE などで送る。受け取った iPhone でリンクを開き「ショートカットを追加」。そのあと、その iPhone でも ① を行います。</p>
+</div>
+
+<div class="card">
+  <h2>③ ためす</h2>
+  <p>まず Siri なしで、作業ボードが声の文を受け取れるかを試します。作業中の車の番号（下4桁）を入れてください。</p>
+  <input id="no" inputmode="numeric" maxlength="4" placeholder="6785">
+  <button class="btn sub" id="t1">「○○○○ は今どこ」を送る</button>
+  <button class="btn sub" id="t2">「○○○○」（できることの一覧）を送る</button>
+  <p class="note">作業ボードが開いて答えが出れば OK です。次に「<b>Hey Siri、作業ボード</b>」→「○○○○ は今どこ」と話してみます。</p>
+</div>
+
+<div class="card">
+  <h2>④ もっと早く始める（どちらか）</h2>
+  <ul>
+    <li><b>背面タップ</b>：設定 → アクセシビリティ → タッチ → 背面タップ → ダブルタップ →「作業ボード」</li>
+    <li><b>アクションボタン</b>（iPhone 15 Pro 以降）：設定 → アクションボタン → ショートカット →「作業ボード」</li>
+  </ul>
+  <p class="note">お客様のお名前は話さないでください（声は Apple のサーバーで文字にされます）。</p>
+</div>
+
+<script>
+(function(){
+  var base=new URL('index.html',location.href).href.split('#')[0];
+  var u=base+'#voice=';
+  document.getElementById('u').textContent=u;
+  var standalone=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.top!==window);
+  if(standalone) document.getElementById('inApp').style.display='block';
+  document.getElementById('copy').onclick=function(){
+    var done=function(){ document.getElementById('copied').style.display='block'; };
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,fallback); } else fallback();
+    function fallback(){ var t=document.createElement('textarea'); t.value=u; document.body.appendChild(t); t.select(); try{document.execCommand('copy');done();}catch(e){} t.remove(); }
+  };
+  function send(suffix){
+    var n=(document.getElementById('no').value||'').replace(/[^0-9０-９]/g,'');
+    if(!n){ alert('車の番号（下4桁）を入れてください'); return; }
+    window.open(u+encodeURIComponent(n+suffix),'_blank');
+  }
+  document.getElementById('t1').onclick=function(){ send(' は今どこ'); };
+  document.getElementById('t2').onclick=function(){ send(''); };
+})();
+</script>
+</body>
+</html>
