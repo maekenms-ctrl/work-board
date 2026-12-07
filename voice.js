@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07i';
+var VC_VER='2026-12-07j';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -105,6 +105,9 @@ function parse(raw){
   var car=findCars(t), st=null;
   STEP_W.forEach(function(x){ if(!st&&has(t,x[1])) st=x[0]; });
   var done=!!has(t,DONE_W), next=!!has(t,NEXT_W);
+  // 12/7：「19 入庫済みにして」が「済み」＝完了と読まれ、鈑金が完了になっていた → 入庫は先に読む
+  if(/入庫|ニュウコ|入コ|到着|トウチャク|着イタ|ツイタ|来マシタ|キマシタ/.test(t)&&!/予定|ヨテイ/.test(t)) return {k:'checkIn',car:car};
+  if(/納車|ノウシャ|出庫|シュッコ/.test(t)) return car.said?{k:'menu',car:car}:null;   // 納車・出庫は声では行わない（ボタンを出すだけ）
   if(/部品|ブヒン|パーツ|物品/.test(t)&&/入荷|ニュウカ|届イ|トドイ|入ッタ|ハイッタ|来タ|キタ/.test(t)) return {k:'partsIn',car:car};
   if(st&&done) return {k:'stepDone',car:car,step:st};
   if(!st&&(done||next)&&car.said) return {k:'stepDone',car:car,step:'next'};   // 「6785 完了」「6785 次の工程」→ 今の工程を完了
@@ -142,7 +145,7 @@ function kbFit(){ var p=document.getElementById('vc-p'); if(!p) return; try{ var
 var KBW=false; function kbWatch(){ if(KBW) return; KBW=true; try{ var vv=window.top.visualViewport; if(vv){ vv.addEventListener('resize',kbFit); vv.addEventListener('scroll',kbFit); } }catch(e){} setInterval(kbFit,500); }
 function close(){ stopRec(); var p=document.getElementById('vc-p'); if(p) p.remove(); }
 function say(t){ try{ if(!window.speechSynthesis) return Promise.resolve(); speechSynthesis.cancel(); return new Promise(function(res){ var u=new SpeechSynthesisUtterance(t); u.lang='ja-JP'; u.rate=1.1; u.onend=res; u.onerror=res; speechSynthesis.speak(u); setTimeout(res,Math.min(8000,600+t.length*180)); }); }catch(e){ return Promise.resolve(); } }
-var EX='例：「6785 鈑金 完了」「6785 完了」（今の工程）「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 は今どこ？」　ナンバー無の車：車台番号の下4桁か「中4の車 完了」';
+var EX='例：「6785 鈑金 完了」「6785 完了」（今の工程）「6785 部品入荷」「6785 入庫済」「6785 中4へ」「6785 の保険」「6785 は今どこ？」　ナンバー無の車：車台番号の下4桁か「中4の車 完了」';
 
 // ── 聞く ──
 function stopRec(){ try{ if(V.rec){ V.rec.onend=null; V.rec.abort(); } }catch(e){} V.rec=null; }
@@ -261,7 +264,7 @@ function menu(j,heard){
   var nx=typeof woNext==='function'?woNext(j):null, sn=slotName(j);
   var wait=(j.parts||[]).some(function(p){ return p.status==='未発注'||p.status==='発注済'; });
   var bt=steps.map(function(s){ return '<button type="button" class="st" data-s="'+s.k+'">✅ '+esc(s.n)+' 完了'+(nx&&nx.k===s.k?'<br><small>（今の工程）</small>':'')+'</button>'; }).join('')+
-    (wait?'<button type="button" data-a="parts">📦 部品入荷</button>':'')+'<button type="button" data-a="open">📄 作業指示を開く</button><button type="button" data-a="where">📍 今どこ？</button>';
+    (j.inChecked===false?'<button type="button" class="st" data-a="checkIn">🚗 入庫済にする</button>':'')+(wait?'<button type="button" data-a="parts">📦 部品入荷</button>':'')+'<button type="button" data-a="open">📄 作業指示を開く</button><button type="button" data-a="where">📍 今どこ？</button>';
   var p=panel('<div class="vc-h">🚗 '+esc(lab)+'<small style="font-weight:600;color:#aab">　'+esc(sn||'未配置')+'</small></div><div class="vc-heard" style="font-size:14px;color:#aab">'+esc(heard||'')+'</div><div class="vc-acts">'+bt+'</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>');
   p.querySelector('#vc-x').onclick=close;
   p.querySelectorAll('.vc-acts button').forEach(function(b){ b.onclick=function(){ var c={car:{list:[j],said:1}};
@@ -311,6 +314,15 @@ function doCmd(cmd,j,heard,pre){
       try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} say(nm+'を完了にしました'); },
       function(){ ['done','at','doneDate'].forEach(function(k){ if(old[k]===undefined) delete st[k]; else st[k]=old[k]; });
         woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：'+nm+'の完了を元に戻しました',4000); }catch(e){} },pre);
+    return; }
+  if(cmd.k==='checkIn'){
+    if(j.inChecked!==false){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">もう入庫済です</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('もう入庫済です'); return; }
+    var ln=j.loanerUse===true&&j.loanerCar, oIn=j.inDate;
+    confirmDo(lab+' を入庫済にしますか？'+(ln?'（代車を貸出中にします）':''),function(){
+      var msg=['入庫済にしました']; try{ msg=_woCheckInCore(j); }catch(e){ j.inChecked=true; j.inAt=new Date().toISOString(); }
+      woTouch(j,true); try{ woRenderAll(); toast(lab+'：'+msg.join('。'),4500); }catch(e){} say('入庫済にしました'); },
+      function(){ j.inChecked=false; delete j.inAt; if(oIn===undefined) delete j.inDate; else j.inDate=oIn;
+        woTouch(j,true); try{ woRenderAll(); toast(lab+'：未入庫に戻しました'+(ln?'（代車は代車の画面で直してください）':''),5000); }catch(e){} },pre);
     return; }
   if(cmd.k==='partsIn'){
     var wait=(j.parts||[]).filter(function(p){ return p.status==='未発注'||p.status==='発注済'; }), oldIn=j.partsInAt, oldSt=wait.map(function(p){ return p.status; });
