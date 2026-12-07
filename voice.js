@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07e';
+var VC_VER='2026-12-07f';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -299,6 +299,8 @@ function doCmd(cmd,j,heard){
 function addBtn(){ if(document.getElementById('vc-btn')) return; css(); var b=document.createElement('button'); b.type='button'; b.id='vc-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤'; b.onclick=start; document.body.appendChild(b); place(); setInterval(place,800); addEventListener('resize',place); }
 // スマホ：下のボタンの列（#mact）・下の段（#mnav）に重ならないよう、そのすぐ上に置く
 function place(){ var b=document.getElementById('vc-btn'); if(!b) return; var top=innerHeight;
+  // 12/7：スマホで下の段（#mnav）が出ているときは、その中の 🎤（6個目）を使うので、浮いた 🎤 は隠す
+  var nv=document.getElementById('mnav'), hide=!!(nv&&nv.querySelector('[data-m="voice"]')&&nv.getBoundingClientRect().height>0); var d=hide?'none':''; if(b.style.display!==d) b.style.display=d; if(hide) return;
   ['mnav','mact'].forEach(function(id){ var e=document.getElementById(id); if(!e) return; var r=e.getBoundingClientRect(); if(r.height>0&&r.top<top&&r.top>innerHeight/2) top=r.top; });
   var v=top<innerHeight?(innerHeight-top+10)+'px':''; if(b.style.bottom!==v) b.style.bottom=v; }
 function fromHash(){ var m=String(location.hash||'').match(/[#&]voice=([^&]*)/); if(!m) return; var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }

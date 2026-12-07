@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="fb39a21871">
+<meta name="ark-ver" content="1142513696">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -16,7 +16,7 @@
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <!-- 代車カレンダー（作業ボード・見積りツールの共通ファイル。読めなくても作業ボードはふだんどおり動く） -->
 <script src="loaner-cal.js?v=2026-12-02"></script>
-<script src="voice.js?v=2026-12-07e" defer></script>
+<script src="voice.js?v=2026-12-07f" defer></script>
 <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <link id="pwa-icon" rel="icon" type="image/png" href="icon-192.png">
 <style>
@@ -1119,7 +1119,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   body.m-act{padding-bottom:calc(152px + env(safe-area-inset-bottom));}
   .toast{bottom:calc(92px + env(safe-area-inset-bottom));}
   body.m-act .toast{bottom:calc(164px + env(safe-area-inset-bottom));}
-  .mnav{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;position:fixed;left:0;right:0;bottom:0;z-index:950;background:rgba(14,16,20,.97);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(6px);}
+  .mnav{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;position:fixed;left:0;right:0;bottom:0;z-index:950;background:rgba(14,16,20,.97);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom));backdrop-filter:blur(6px);}
   .mnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:inherit;font-size:11px;font-weight:800;cursor:pointer;touch-action:manipulation;}
   .mnav button i{font-style:normal;font-size:22px;line-height:1;}
   body.yd-on .mnav{display:none;}
@@ -1128,6 +1128,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   body.yd-on .yd-back{display:inline-flex;}
   .mnav button.on{background:rgba(228,255,26,.14);color:var(--accent);}
   .mnav button.me-on{color:#4ade80;}
+  .mnav button.vc{color:var(--accent);}   /* 12/7：🎤 を下の段の6個目に（浮いていた 🎤 がほかのボタンに重なっていたため） */
   .mact{display:none;grid-template-columns:repeat(4,1fr);gap:6px;position:fixed;left:0;right:0;bottom:calc(68px + env(safe-area-inset-bottom));z-index:949;padding:8px 8px 6px;background:linear-gradient(to top,rgba(14,16,20,.98) 70%,rgba(14,16,20,0));}
   body.m-act .mact{display:grid;}
   .mact button{min-height:58px;border-radius:12px;border:2px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-size:12px;font-weight:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.15;padding:4px 2px;cursor:pointer;touch-action:manipulation;}
@@ -1354,6 +1355,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   <button type="button" data-m="me" onclick="mGo('me')"><i>👤</i><span id="mnav-me">自分</span></button>
   <button type="button" data-m="yard" onclick="mGo('yard')"><i>🅿️</i>配置</button>
   <button type="button" data-m="cal" onclick="mGo('cal')"><i>📅</i>代車</button>
+  <button type="button" data-m="voice" class="vc" onclick="window.ARKVOICE&&ARKVOICE.start()" aria-label="話して操作"><i>🎤</i>話す</button>
 </nav>
 <div class="mact" id="mact"></div>
 <!-- WORK ORDER TAB -->
