@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="ark-ver" content="28266e4a72">
+<meta name="ark-ver" content="2e14bff902">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>iPhone の準備（Siri で作業ボード）</title>
@@ -43,38 +43,42 @@
 </div>
 
 <div class="card">
-  <h2>② ショートカットを作る</h2>
-  <p class="note">ほかの iPhone で作ってあれば、その iPhone から「iCloud リンク」を送ってもらうだけで済みます（下の ★）。</p>
+  <h2>② ショートカットを作る（AI の通訳つき）</h2>
+  <p class="note">話した文を AI が読み、Siri が「<b>19番を入庫済にします。よいですか？</b>」と、<b>実際に行う操作</b>を読み上げます。「はい」で作業ボードが行います。<br>
+  ほかの iPhone で作ってあれば、その iPhone から「iCloud リンク」を送ってもらうだけで済みます（下の ★）。<br>
+  <b>前に作ったショートカット</b>は、長押し →「削除」してから作り直してください。</p>
   <ol>
+    <li>① で開いた作業ボードの「<b>⚙️ 設定</b>」→「<b>🎤 声の通訳（AI）</b>」で「<b>📋 Siri 用の URL をコピー</b>」を押します。
+      <br><span class="note">（この URL は大事なので、ここには書いていません。LINE などにも貼らないでください）</span></li>
     <li>「<b>ショートカット</b>」アプリ → 右上の「<b>＋</b>」</li>
     <li>「アクションを追加」→「<b>音声入力</b>」で検索 →「<b>テキストを音声入力</b>」
       <br><span class="note">▶ を押して：言語「日本語」、聞き取りを停止「一時停止後」</span></li>
     <li>「<b>エンコード</b>」で検索 →「<b>URLをエンコード</b>」</li>
-    <li>「<b>メニュー</b>」で検索 →「<b>メニューから選択</b>」（Siri が「はい／いいえ」を聞くため）
-      <br><span class="note">・上の「プロンプト」欄を押し、候補から「<b>音声入力されたテキスト</b>」を入れ、続けて「<b> 実行しますか？</b>」と打ちます。<br>
+    <li>「<b>URL</b>」で検索 →「<b>URL</b>」。欄を押して、1 でコピーした文字を<b>貼り付け</b>ます（最後が <b>?text=</b>）。
+      <br>そのすぐあとを押し、キーボードの上の候補から「<b>URLエンコードされたテキスト</b>」を選びます。</li>
+    <li>「<b>内容を取得</b>」で検索 →「<b>URLの内容を取得</b>」（そのままで OK）</li>
+    <li>「<b>辞書の値</b>」で検索 →「<b>辞書の値を取得</b>」。「キー」を押して <b>say</b> と打ちます。</li>
+    <li>もう一度「<b>辞書の値を取得</b>」。キーは <b>link</b>。「辞書」の欄を押し、「<b>URLの内容</b>」を選び直します。</li>
+    <li>「<b>メニュー</b>」で検索 →「<b>メニューから選択</b>」
+      <br><span class="note">・「プロンプト」欄を押し、候補から <b>7 の「辞書の値」</b>（say）を選びます。<br>
       ・2つの項目の名前を「<b>はい</b>」と「<b>いいえ</b>」にします。</span></li>
-    <li>「<b>URL</b>」で検索 →「<b>URL</b>」。<b>「はい」の下</b>（「いいえ」より上）に置きます。<br>
-      欄を押して、下のボタンでコピーした文字を<b>貼り付け</b>ます。</li>
-  </ol>
-  <div class="url" id="u"></div>
-  <button class="btn" id="copy">この URL をコピー</button>
-  <div id="copied" class="ok" style="display:none">コピーしました。ショートカットの URL 欄に貼り付けてください。</div>
-  <ol start="6">
-    <li>貼った文字の<b>いちばん最後</b>（= のあと）を押し、キーボードの上の候補から「<b>URLエンコードされたテキスト</b>」を選びます。</li>
-    <li>「<b>URLを開く</b>」で検索 →「<b>URLを開く</b>」。これも<b>「はい」の下</b>（URL のすぐ下）に置きます。「いいえ」の下には何も置きません。</li>
+    <li>「<b>URLを開く</b>」で検索 →「<b>URLを開く</b>」。<b>「はい」の下</b>に置き、欄を押して <b>8 の「辞書の値」</b>（link）を選びます。「いいえ」の下には何も置きません。</li>
     <li>いちばん上の名前を「<b>作業ボード</b>」にして、「<b>完了</b>」</li>
   </ol>
   <table>
     <tr><td>1</td><td>テキストを音声入力</td><td>日本語・一時停止後</td></tr>
     <tr><td>2</td><td>URLをエンコード</td><td>音声入力されたテキスト</td></tr>
-    <tr><td>3</td><td>メニューから選択</td><td>「音声入力されたテキスト 実行しますか？」<br>項目：はい／いいえ</td></tr>
-    <tr><td>└ はい</td><td>URL</td><td>上の URL ＋ URLエンコードされたテキスト</td></tr>
-    <tr><td>└ はい</td><td>URLを開く</td><td>URL</td></tr>
+    <tr><td>3</td><td>URL</td><td>コピーした URL（…?text=）＋ URLエンコードされたテキスト</td></tr>
+    <tr><td>4</td><td>URLの内容を取得</td><td>URL</td></tr>
+    <tr><td>5</td><td>辞書の値を取得</td><td>キー say ／ 辞書 URLの内容</td></tr>
+    <tr><td>6</td><td>辞書の値を取得</td><td>キー link ／ 辞書 URLの内容</td></tr>
+    <tr><td>7</td><td>メニューから選択</td><td>プロンプト：5 の辞書の値<br>項目：はい／いいえ</td></tr>
+    <tr><td>└ はい</td><td>URLを開く</td><td>6 の辞書の値</td></tr>
     <tr><td>└ いいえ</td><td>（何も置かない）</td><td></td></tr>
   </table>
-  <p class="note">Siri が「6785 完了。実行しますか？」と聞くので「<b>はい</b>」と言うと、作業ボードは確認を出さずにすぐ行います（あとから「↩ 元に戻す」も押せます）。同じ番号の車が2台あるときなどは、作業ボードで選びます。<br>
-  <b>前に作ったショートカット</b>：手順 4 の「メニューから選択」を足し、URL と URLを開く を「はい」の下へ動かし、URL の欄を上の新しい文字（<b>ok=1&amp;</b> が入ったもの）に貼り替えます。</p>
-  <p class="note">★ ほかの iPhone へ送るとき：ショートカットアプリで「作業ボード」を長押し →「共有」→「iCloud リンクをコピー」→ LINE などで送る。受け取った iPhone でリンクを開き「ショートカットを追加」。そのあと、その iPhone でも ① を行います。</p>
+  <p class="note">「はい」と言うと、作業ボードが開いて、すぐ行います（「↩ 元に戻す」が30秒出ます）。違っていたら「いいえ」で何もしません。<br>
+  AI が分からなかったときは「分かりませんでした。作業ボードで選びますか？」と聞きます。「はい」で作業ボードが開き、車のボタンが出ます。</p>
+  <p class="note">★ ほかの iPhone へ送るとき：ショートカットアプリで「作業ボード」を長押し →「共有」→「iCloud リンクをコピー」→ 社内の人だけに送る。受け取った iPhone でリンクを開き「ショートカットを追加」。そのあと、その iPhone でも ① を行います。</p>
 </div>
 
 <div class="card">
@@ -83,7 +87,7 @@
   <input id="no" inputmode="numeric" maxlength="4" placeholder="6785">
   <button class="btn sub" id="t1">「○○○○ は今どこ」を送る</button>
   <button class="btn sub" id="t2">「○○○○」（できることの一覧）を送る</button>
-  <p class="note">作業ボードが開いて答えが出れば OK です。次に「<b>Hey Siri、作業ボード</b>」→「○○○○ は今どこ」と話してみます。</p>
+  <p class="note">作業ボードが開いて答えが出れば OK です。次に「<b>Hey Siri、作業ボード</b>」→「○○○○ は今どこ」と話し、Siri が「○○○○番の場所を調べます。よいですか？」と聞けば OK です。</p>
 </div>
 
 <div class="card">
@@ -98,15 +102,9 @@
 <script>
 (function(){
   var base=new URL('index.html',location.href).href.split('#')[0];
-  var u=base+'#ok=1&voice=';   // 12/7：Siri で「はい」を言ってあるので、作業ボードは確認を出さずに行う
-  document.getElementById('u').textContent=u;
+  // 12/7：ショートカットの URL は声の通訳（AI）のもの。作業ボードの設定からコピーする（このページには書かない）
   var standalone=(navigator.standalone===true)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||(window.top!==window);
   if(standalone) document.getElementById('inApp').style.display='block';
-  document.getElementById('copy').onclick=function(){
-    var done=function(){ document.getElementById('copied').style.display='block'; };
-    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(u).then(done,fallback); } else fallback();
-    function fallback(){ var t=document.createElement('textarea'); t.value=u; document.body.appendChild(t); t.select(); try{document.execCommand('copy');done();}catch(e){} t.remove(); }
-  };
   function send(suffix){
     var n=(document.getElementById('no').value||'').replace(/[^0-9０-９]/g,'');
     if(!n){ alert('車の番号（下4桁）を入れてください'); return; }
