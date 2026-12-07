@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="1142513696">
+<meta name="ark-ver" content="a924cdf6c4">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -16,7 +16,7 @@
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <!-- 代車カレンダー（作業ボード・見積りツールの共通ファイル。読めなくても作業ボードはふだんどおり動く） -->
 <script src="loaner-cal.js?v=2026-12-02"></script>
-<script src="voice.js?v=2026-12-07f" defer></script>
+<script src="voice.js?v=2026-12-07h" defer></script>
 <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <link id="pwa-icon" rel="icon" type="image/png" href="icon-192.png">
 <style>
@@ -1126,6 +1126,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   body.yd-on{padding-bottom:calc(8px + env(safe-area-inset-bottom));}
   body.yd-on .toast{bottom:calc(16px + env(safe-area-inset-bottom));}
   body.yd-on .yd-back{display:inline-flex;}
+  body.yd-on .title-row{position:sticky;top:0;z-index:960;background:var(--bg);padding:6px 0;}   /* 12/7：下へ動かしても「一覧に戻る」「🎤 話す」が上に残る（題名は隠す） */
+  body.yd-on .title-row>:not(.tabs){display:none;}
   .mnav button.on{background:rgba(228,255,26,.14);color:var(--accent);}
   .mnav button.me-on{color:#4ade80;}
   .mnav button.vc{color:var(--accent);}   /* 12/7：🎤 を下の段の6個目に（浮いていた 🎤 がほかのボタンに重なっていたため） */
@@ -1345,6 +1347,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
     <button class="tab-btn active" data-tab="wo">🛠 作業指示</button>
     <button class="tab-btn" data-tab="yard">🅿️ 車両配置</button>
     <button type="button" class="yd-back" onclick="mGo('list')">◀ 一覧に戻る</button>
+    <button type="button" class="yd-back yd-vc vc-inline" onclick="window.ARKVOICE&&ARKVOICE.start()" aria-label="話して操作">🎤 話す</button>
     <button class="tab-btn" data-tab="settings">⚙️ 設定</button>
   </div>
 </div>
@@ -1355,7 +1358,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   <button type="button" data-m="me" onclick="mGo('me')"><i>👤</i><span id="mnav-me">自分</span></button>
   <button type="button" data-m="yard" onclick="mGo('yard')"><i>🅿️</i>配置</button>
   <button type="button" data-m="cal" onclick="mGo('cal')"><i>📅</i>代車</button>
-  <button type="button" data-m="voice" class="vc" onclick="window.ARKVOICE&&ARKVOICE.start()" aria-label="話して操作"><i>🎤</i>話す</button>
+  <button type="button" data-m="voice" class="vc vc-inline" onclick="window.ARKVOICE&&ARKVOICE.start()" aria-label="話して操作"><i>🎤</i>話す</button>
 </nav>
 <div class="mact" id="mact"></div>
 <!-- WORK ORDER TAB -->

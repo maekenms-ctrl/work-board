@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07f';
+var VC_VER='2026-12-07h';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -49,6 +49,15 @@ function findSpace(t){
   var best=null,bl=0; ((G('YARD')||{}).spaces||[]).forEach(function(s){ spaceForms(s.name).forEach(function(f){ if(f.length>bl&&t.indexOf(f)>=0){ best=s; bl=f.length; } }); });
   return best;
 }
+// 文の中の置き場所を、前から順に全部（重ならないよう長い読みを優先。数字だけの名前は使わない）。12/7
+function findSpaces(t){
+  var c=[]; ((G('YARD')||{}).spaces||[]).forEach(function(s){ spaceForms(s.name).forEach(function(f){ if(/^\d+$/.test(f)) return; var i=t.indexOf(f); while(i>=0){ c.push({s:s,i:i,e:i+f.length}); i=t.indexOf(f,i+1); } }); });
+  c.sort(function(a,b){ return (b.e-b.i)-(a.e-a.i)||a.i-b.i; });
+  var out=[]; c.forEach(function(x){ if(!out.some(function(y){ return x.i<y.e&&y.i<x.e; })) out.push(x); });
+  return out.sort(function(a,b){ return a.i-b.i; });
+}
+// 「中4へ」「中4に移動」は移す先。「中4の車」「中4にある車」は車を選ぶ
+function moveTo(t,x){ var a=t.slice(x.e); return /^(ヘ|マデ)/.test(a)||/^ニ(?!アル|イル|オイテ|置イテ|止メテ|トメテ)/.test(a)||/移動|イドウ|動カ|ウゴカ|移シテ|ウツシテ/.test(a); }
 
 // ── 車を探す（工場にいる車＝納車済でない作業指示）──
 function G(n){   // 作業ボードの let/const の値は window から見えないので、名前で直接読む
@@ -64,7 +73,9 @@ function kanaDigits(t){
 }
 // 車種の比べ方をゆるくする（伸ばす音・小さい字・ヴ を気にしない）
 function loose(s){ return norm(s).replace(/ヴァ/g,'バ').replace(/ヴィ/g,'ビ').replace(/ヴェ/g,'ベ').replace(/ヴォ/g,'ボ').replace(/ー/g,'').replace(/[ァィゥェォッャュョヮ]/g,function(c){ return String.fromCharCode(c.charCodeAt(0)+1); }).replace(/ヴ/g,'ブ'); }
-function findCars(t){
+function findCars(t0){
+  // 置き場所の名前（「中4」の 4 など）は、番号・車種として読まない。12/7
+  var sps=findSpaces(t0), t=t0; sps.slice().sort(function(a,b){ return b.i-a.i; }).forEach(function(x){ t=t.slice(0,x.i)+'＿'+t.slice(x.e); });
   // 「67-85」「67の85」「6,785」→ 6785。5けた以上は下4けた
   var t2=kanaDigits(t).replace(/(\d{1,2})[-‐－ー―ノ・](\d{2})(?!\d)/g,'$1$2');
   var nums=(t2.match(/\d+/g)||[]).map(function(x){ return x.length>4?x.slice(-4):x; });
@@ -76,10 +87,16 @@ function findCars(t){
   for(var i2=0;i2<nums.length&&!hit.length;i2++){ var n2=nums[i2]; if(n2.length>=3) hit=L.filter(function(j){ var p=plateDigits(j); return p&&p.length>n2.length&&p.slice(-n2.length)===n2; }); }
   if(hit.length>1&&byCar.length){ var h2=hit.filter(function(j){ return byCar.indexOf(j)>=0; }); if(h2.length) hit=h2; }
   if(!hit.length&&byCar.length) hit=byCar;
-  return {list:hit,said:nums.length||byCar.length};
+  // ナンバー無（H列が「ー」）の車：車台番号の下4桁でも探す（番号で見つからないときだけ）。12/7
+  for(var i3=0;i3<nums.length&&!hit.length;i3++){ var n3=nums[i3]; if(n3.length>=3) hit=L.filter(function(j){ var c=chassisDigits(j); return c&&c.length>=n3.length&&c.slice(-n3.length)===n3; }); }
+  // 番号も車種も言わず、置き場所だけ →「中4の車」＝そこに置いてある車（移す先のときは除く）。12/7
+  var by=null;
+  if(!nums.length&&!byCar.length&&sps.length&&(sps.length>=2||!moveTo(t0,sps[0]))){ by=sps[0].s; hit=L.filter(function(j){ return j.slot===by.id; }); }
+  return {list:hit,said:nums.length||byCar.length||!!by,bySpace:by,spaces:sps};
 }
+function chassisDigits(j){ var c=String(j&&j.chassis||'').normalize('NFKC'), m=c.match(/(\d+)\D*$/); return m?m[1].slice(-4):''; }
 function slotName(j){ var s=j&&j.slot&&((G('YARD')||{}).spaces||[]).find(function(x){ return x.id===j.slot; }); return s?s.name:''; }
-function carLabel(j){ var p=plateDigits(j); return [j.car||'',p].filter(Boolean).join(' ')||(typeof _woTitle==='function'?_woTitle(j):'車'); }
+function carLabel(j){ var p=plateDigits(j), cd=p?'':chassisDigits(j); return [j.car||'',p||(cd?'車台'+cd:'')].filter(Boolean).join(' ')||(typeof _woTitle==='function'?_woTitle(j):'車'); }
 function stepName(k){ var s=(G('WO_STEPS')||[]).find(function(x){ return x.k===k; }); return s?s.n:k; }
 
 // ── 文を読んで、やることを決める ──
@@ -92,7 +109,8 @@ function parse(raw){
   if(st&&done) return {k:'stepDone',car:car,step:st};
   if(!st&&(done||next)&&car.said) return {k:'stepDone',car:car,step:'next'};   // 「6785 完了」「6785 次の工程」→ 今の工程を完了
   if(/ドコ|場所ハ|バショハ|居ル|イル/.test(t)) return {k:'where',car:car};
-  var sp=findSpace(t); if(sp&&car.said) return {k:'move',car:car,space:sp};
+  var sx=car.spaces||[], sp=null; if(car.bySpace){ if(sx.length>=2) sp=sx[sx.length-1].s; } else if(sx.length) sp=sx[sx.length-1].s;   // 「中4の車を北2へ」→ 北2 へ
+  if(sp&&sp!==car.bySpace) return {k:'move',car:car,space:sp};   // 車を言わない「中4へ」→「どの車ですか？」
   var sec=null; SEC_W.forEach(function(x){ if(!sec&&has(t,x[1])) sec=x[0]; });
   if(sec) return {k:'sec',car:car,sec:sec};
   if(car.said&&/開|ヒラ|アケ|見セ|ミセ|出シテ|ダシテ|作業指示/.test(t)) return {k:'open',car:car};
@@ -124,7 +142,7 @@ function kbFit(){ var p=document.getElementById('vc-p'); if(!p) return; try{ var
 var KBW=false; function kbWatch(){ if(KBW) return; KBW=true; try{ var vv=window.top.visualViewport; if(vv){ vv.addEventListener('resize',kbFit); vv.addEventListener('scroll',kbFit); } }catch(e){} setInterval(kbFit,500); }
 function close(){ stopRec(); var p=document.getElementById('vc-p'); if(p) p.remove(); }
 function say(t){ try{ if(!window.speechSynthesis) return Promise.resolve(); speechSynthesis.cancel(); return new Promise(function(res){ var u=new SpeechSynthesisUtterance(t); u.lang='ja-JP'; u.rate=1.1; u.onend=res; u.onerror=res; speechSynthesis.speak(u); setTimeout(res,Math.min(8000,600+t.length*180)); }); }catch(e){ return Promise.resolve(); } }
-var EX='例：「6785 鈑金 完了」「6785 完了」（今の工程）「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 は今どこ？」';
+var EX='例：「6785 鈑金 完了」「6785 完了」（今の工程）「6785 部品入荷」「6785 中4へ」「6785 の保険」「6785 は今どこ？」　ナンバー無の車：車台番号の下4桁か「中4の車 完了」';
 
 // ── 聞く ──
 function stopRec(){ try{ if(V.rec){ V.rec.onend=null; V.rec.abort(); } }catch(e){} V.rec=null; }
@@ -195,7 +213,9 @@ function run(alts){
   if(!cmd){ for(var a=0;a<alts.length&&!cmd;a++){ var c0=findCars(norm(alts[a])); if(c0.list.length){ cmd={k:'menu',car:c0}; heard=alts[a]; } } }   // 車だけ分かった → その車のボタン
   if(!cmd){ panel('<div class="vc-h">🤔 分かりませんでした</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">'+EX+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
     document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('分かりませんでした'); return; }
-  if(cmd.car&&!cmd.car.list.length&&cmd.car.said){ panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）と車種で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
+  if(cmd.car&&!cmd.car.list.length&&cmd.car.bySpace){ panel('<div class="vc-h">🅿️ 「'+esc(cmd.car.bySpace.name)+'」に車がありません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
+    document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say(cmd.car.bySpace.name+'に車がありません'); return; }
+  if(cmd.car&&!cmd.car.list.length&&cmd.car.said){ panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(heard)+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）・車台番号（下4桁）・車種・置き場所で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度話す</button><button type="button" id="vc-x">閉じる</button></div>');
     document.getElementById('vc-again').onclick=start; document.getElementById('vc-x').onclick=close; say('その車が見つかりません'); return; }
   var needCar=cmd.k!=='sec';
   if(cmd.car&&cmd.car.list.length>1){ pick(cmd,heard); return; }
@@ -206,12 +226,12 @@ function run(alts){
 }
 // 「どの車ですか？」と聞いて、答え（番号・車種）の車で行う。声が使えない端末では、欄に入れる
 function askCar(cmd){
-  var p=panel('<div class="vc-h">🚗 どの車ですか？</div><div class="vc-heard"></div><div class="vc-ex">番号（下4桁）か車種を言ってください。例：「6785」「オデッセイ」</div>'+
+  var p=panel('<div class="vc-h">🚗 どの車ですか？</div><div class="vc-heard"></div><div class="vc-ex">番号（下4桁）・車台番号（下4桁）・車種・置き場所を言ってください。例：「6785」「オデッセイ」「中4」</div>'+
     '<input id="vc-in" placeholder="番号か車種（キーボードのマイクでも）" enterkeyhint="go"><div class="vc-btns"><button type="button" class="ok" id="vc-go">この車で</button><button type="button" id="vc-x">やめる</button></div>');
   var inp=p.querySelector('#vc-in'), done=false;
   var answer=function(alts){ if(done) return; done=true; stopRec();
     for(var i=0;i<alts.length;i++){ var c=findCars(norm(alts[i])); if(c.list.length){ var cm={}; for(var q in cmd) cm[q]=cmd[q]; cm.car=c; if(c.list.length>1) pick(cm,alts[i]); else doCmd(cm,c.list[0],alts[i]); return; } }
-    panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(alts[0]||'')+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）と車種で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度</button><button type="button" id="vc-x">閉じる</button></div>');
+    panel('<div class="vc-h">🚗 その車が見つかりません</div><div class="vc-heard">'+esc(alts[0]||'')+'</div><div class="vc-ex">工場にいる車（納車済でない作業指示）から、番号（下4桁）・車台番号（下4桁）・車種・置き場所で探します。</div><div class="vc-btns"><button type="button" class="ok" id="vc-again">もう一度</button><button type="button" id="vc-x">閉じる</button></div>');
     document.getElementById('vc-again').onclick=function(){ askCar(cmd); }; document.getElementById('vc-x').onclick=close; say('その車が見つかりません'); };
   p.querySelector('#vc-x').onclick=close;
   p.querySelector('#vc-go').onclick=function(){ var v=inp.value.trim(); if(v) answer([v]); };
@@ -300,7 +320,8 @@ function addBtn(){ if(document.getElementById('vc-btn')) return; css(); var b=do
 // スマホ：下のボタンの列（#mact）・下の段（#mnav）に重ならないよう、そのすぐ上に置く
 function place(){ var b=document.getElementById('vc-btn'); if(!b) return; var top=innerHeight;
   // 12/7：スマホで下の段（#mnav）が出ているときは、その中の 🎤（6個目）を使うので、浮いた 🎤 は隠す
-  var nv=document.getElementById('mnav'), hide=!!(nv&&nv.querySelector('[data-m="voice"]')&&nv.getBoundingClientRect().height>0); var d=hide?'none':''; if(b.style.display!==d) b.style.display=d; if(hide) return;
+  // 12/7：配置図の画面（上の段の「🎤 話す」）でも同じ
+  var hide=[].some.call(document.querySelectorAll('.vc-inline'),function(e){ return e.getBoundingClientRect().height>0; }); var d=hide?'none':''; if(b.style.display!==d) b.style.display=d; if(hide) return;
   ['mnav','mact'].forEach(function(id){ var e=document.getElementById(id); if(!e) return; var r=e.getBoundingClientRect(); if(r.height>0&&r.top<top&&r.top>innerHeight/2) top=r.top; });
   var v=top<innerHeight?(innerHeight-top+10)+'px':''; if(b.style.bottom!==v) b.style.bottom=v; }
 function fromHash(){ var m=String(location.hash||'').match(/[#&]voice=([^&]*)/); if(!m) return; var t=''; try{ t=decodeURIComponent(m[1]); }catch(e){ t=''; }

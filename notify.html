@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="0a9dc59152">
+<meta name="ark-ver" content="d69d4e8cba">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1134,7 +1134,8 @@ boot();
   if(inSheet()) return;
   var SRc=window.SpeechRecognition||window.webkitSpeechRecognition||null;
   var st=document.createElement('style');
-  st.textContent='#vcn-btn{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(60px + env(safe-area-inset-bottom));z-index:25;width:60px;height:60px;border-radius:50%;border:3px solid #111;background:#e4ff1a;color:#111;font-size:28px;box-shadow:0 4px 14px rgba(0,0,0,.35);cursor:pointer;touch-action:manipulation}'+
+  st.textContent='#vcn-btn{margin-left:auto;flex:none;border:2px solid #111;border-radius:18px;background:#e4ff1a;color:#111;font:inherit;font-size:14px;font-weight:800;padding:5px 12px;cursor:pointer;touch-action:manipulation;white-space:nowrap}'+   // 12/7：浮いた丸ボタンがゴミ箱に重なるので、いちばん上の段（🔔 の左）へ
+    
     '#vcn-p{position:fixed;left:0;right:0;bottom:0;z-index:2147483001;background:#14171c;color:#fff;border-top:3px solid #e4ff1a;padding:14px 16px calc(16px + env(safe-area-inset-bottom));font:15px/1.5 "Noto Sans JP",sans-serif}'+
     '#vcn-p b{font-size:17px}#vcn-p .h{min-height:24px;font-size:19px;font-weight:800;color:#e4ff1a;margin:6px 0;word-break:break-all}#vcn-p small{display:block;color:#aab;font-size:12px}#vcn-p .w{color:#fca5a5}'+
     '#vcn-p input{width:100%;box-sizing:border-box;font-size:17px;padding:9px;border-radius:10px;border:2px solid #3a3f46;background:#0d0f12;color:#fff;margin-top:6px}'+
@@ -1195,9 +1196,9 @@ boot();
       t1=setTimeout(function(){ if(!heard) stuck('nomic'); },4000); t2=setTimeout(function(){ stuck('noresult'); },12000);
       rec.start(); }catch(e){ kbOn(); kb('⌨️ この画面では声の聞き取りを使えません',true); }
   }
-  var b=document.createElement('button'); b.type='button'; b.id='vcn-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤';
+  var b=document.createElement('button'); b.type='button'; b.id='vcn-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤 話す';
   b.onclick=function(){ if(document.getElementById('vcn-p')) close(); else open(); };
-  document.body.appendChild(b);
+  var snd=document.getElementById('soundBtn'); if(snd&&snd.parentNode){ snd.parentNode.insertBefore(b,snd); var stt=document.getElementById('status'); if(stt) stt.style.marginRight='0'; } else document.body.appendChild(b);
 })();
 </script>
 <script>
