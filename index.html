@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="a7d63b1759">
+<meta name="ark-ver" content="5acd2c0d5b">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3687,8 +3687,8 @@ function _woPhSentRest(j){ if(!j||!j.phSent||WO_PHOTOS_FOR!==j.id) return -1; co
 function _woPhSentHtml(j){ if(!j||!j.phSent||!j.phSent.at) return '';
   const d=new Date(j.phSent.at), when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, rest=_woPhSentRest(j);
   return `<div class="wo-phsent${rest>0?' more':''}">📁 <b>写真転送完了</b>　${when}（${j.phSent.n||(j.phSent.pids||[]).length}枚）${rest>0?`　<b class="rest">まだ転送していない写真 ${rest}枚</b>`:''}</div>`; }
-// 12/8：見積り伝票（未作成・途中・作成済み）。まだ何も選んでいない車は「未作成」
-const WO_EST_ST=[{k:'',n:'未作成',ic:'📝',c:'#fb7185'},{k:'mid',n:'途中',ic:'✏️',c:'#f59e0b'},{k:'done',n:'作成済み',ic:'✅',c:'#22c55e'}];
+// 12/8：見積り伝票（未作成・途中・作成済み・AJ投函済み）。まだ何も選んでいない車は「未作成」
+const WO_EST_ST=[{k:'',n:'未作成',ic:'📝',c:'#fb7185'},{k:'mid',n:'途中',ic:'✏️',c:'#f59e0b'},{k:'done',n:'作成済み',ic:'✅',c:'#22c55e'},{k:'aj',n:'AJ投函済み',ic:'📮',c:'#38bdf8'}];
 function _woEstSt(j){ return WO_EST_ST.find(x=>x.k===((j&&j.estSlip)||''))||WO_EST_ST[0]; }
 function _woEstTag(j){ if(!j||j.archived) return ''; const s=_woEstSt(j); return `<span class="wo-tag est" style="background:${s.c}">${s.ic} 見積 ${s.n}</span>`; }
 function _woEstSlipHtml(j){ const c=_woEstSt(j); return `<div class="check-group">${WO_EST_ST.map(s=>`<button type="button" class="selbtn wo-estb${c.k===s.k?' on':''}" style="--ec:${s.c}" onclick="woEstSlip('${s.k}')">${s.ic} ${s.n}</button>`).join('')}</div>`; }
