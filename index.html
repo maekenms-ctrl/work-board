@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="866e631da8">
+<meta name="ark-ver" content="ec34326e08">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -617,6 +617,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-bill{font-size:12px;color:#f59e0b}.wo-bill.ok{color:#34d399}
 .wo-pwait{padding:8px 10px!important;color:#ff6b6b;font-weight:700;font-size:13px;border:1px dashed #ff5c5c!important;border-radius:8px}
 .wo-slip-x{padding:4px 10px;font-size:13px;white-space:nowrap}
+.wo-slai .sa-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.wo-slai .sa-tools .selbtn.on{background:#e4ff1a;color:#111;border-color:#e4ff1a;font-weight:800}
+.wo-slai .sa-pg{display:inline-flex;gap:6px;align-items:center;font-size:13px;margin-left:auto}
+.wo-slai .sa-wrap{width:100%;overflow:auto;text-align:center}.wo-slai .sa-cv{touch-action:none;cursor:crosshair;max-width:100%;background:#fff;border-radius:4px}
 .wo-sltbl td,.wo-sltbl th{padding:6px 8px;font-size:14px}.wo-sltbl input{width:20px;height:20px}.wo-sltbl tr.sl-have td{color:var(--muted)}
 .wo-tasks .tp-ed{margin-left:6px;padding:2px 6px;border:1px solid var(--border,#3a3f46);border-radius:8px;background:transparent;font-size:14px;line-height:1.3;cursor:pointer;vertical-align:middle}   /* 12/8：部位の名前を変える */   /* 12/8：写真転送完了 */
 .wo-phsent{margin-top:8px;padding:8px 10px;border-radius:10px;border:2px solid #0e7490;background:rgba(14,116,144,.16);font-size:14px}
@@ -3111,7 +3114,7 @@ async function woRenderFiles(){
   const j=_woCurJob(); const el=document.getElementById('wo-files'); if(!j||!el) return;
   if(WO_FILES_FOR!==j.id){ WO_FILES_FOR=j.id; WO_FILES=await woFilesList(j.id); if(WO_CUR!==j.id) return; }
   const el2=document.getElementById('wo-files'); if(!el2) return;
-  el2.innerHTML=WO_FILES.length?WO_FILES.map(f=>`<div class="wo-file"><button type="button" class="wo-file-n" onclick="woFileOpen('${f.key}')">${_woFileIsImg(f.name)?'🧾':'📄'} ${esc(f.name)}<small>${_woSize(f.size)}・${_woMD((f.at||'').slice(0,10))}</small></button>${_woFileIsImg(f.name)?'':`<button type="button" class="btn wo-slip-x" onclick="woSlipRead('${f.key}')" title="この伝票の部品を、部品の表に書き出す">📋 部品を書き出す</button>`}<button type="button" class="row-del" onclick="woFileDel('${f.key}')" aria-label="削除">✕</button></div>`).join(''):'<div class="sg-note" style="margin:0">添付はありません</div>';
+  el2.innerHTML=WO_FILES.length?WO_FILES.map(f=>`<div class="wo-file"><button type="button" class="wo-file-n" onclick="woFileOpen('${f.key}')">${_woFileIsImg(f.name)?'🧾':'📄'} ${esc(f.name)}<small>${_woSize(f.size)}・${_woMD((f.at||'').slice(0,10))}</small></button><button type="button" class="btn wo-slip-x" onclick="woSlipRead('${f.key}')" title="この伝票の部品を、部品の表に書き出す">📋 部品を書き出す</button><button type="button" class="row-del" onclick="woFileDel('${f.key}')" aria-label="削除">✕</button></div>`).join(''):'<div class="sg-note" style="margin:0">添付はありません</div>';
 }
 
 // ── 作業指示を作る ──
@@ -3326,19 +3329,27 @@ async function _woSlipParse(blob){
 }
 async function woSlipRead(key){
   const j=_woCurJob(); if(!j) return; const f=WO_FILES.find(x=>x.key===key);
-  _busy('伝票を読んでいます…'); let L=[];
-  try{ const blob=await _woFileBlob(key); if(!blob) throw new Error('伝票を開けませんでした'); L=await _woSlipParse(blob); }
+  _busy('伝票を読んでいます…'); let L=[], blob=null;
+  try{ blob=await _woFileBlob(key); if(!blob) throw new Error('伝票を開けませんでした'); if(!_woFileIsImg(f&&f.name)) L=await _woSlipParse(blob); }
   catch(e){ _busy(null); toast('読めませんでした：'+(e&&e.message||e),6000); return; }
   _busy(null);
-  if(!L.length){ toast('この伝票から部品を見つけられませんでした（写真やスキャンした PDF は読めません。手で入れてください）',7000); return; }
+  if(L.length){ _woSlipPick(j,L,f,'pdf'); return; }
+  // 12/9：写真・スキャンした PDF（字の入っていない伝票）は、部品の所だけ囲んで AI に読んでもらう
+  if(!_woVtUrl()){ toast('写真やスキャンした伝票を読むには、声の通訳の設定が要ります（設定タブの「話して操作」）。今は手で入れてください',8000); return; }
+  if(!_woFileIsImg(f&&f.name)&&!await askConfirm('この伝票は字が読めない（写真・スキャン）PDF です。\nAI で読みますか？（部品の所だけ囲んで送ります）','AI で読む')) return;
+  _woSlipAI(j,f,blob);
+}
+function _woVtUrl(){ try{ return (window.ARKVOICE&&ARKVOICE.vtUrl&&ARKVOICE.vtUrl())||''; }catch(e){ return ''; } }
+// 書き出す前の確認（レ点を付けた部品だけ入れる）。src：'pdf'＝ PDF の字から ／ 'ai'＝ AI が画像から
+function _woSlipPick(j,L,f,src){
   const have=p=>(j.parts||[]).some(x=>(p.pno&&x.pno===p.pno)||(!p.pno&&x.name===p.name));
   const sel=L.map(p=>!have(p));
   const ov=document.createElement('div'); ov.className='cf-ov'; ov.style.zIndex=9600;
   const draw=()=>{ const n=sel.filter(Boolean).length;
     ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:760px;width:100%"><div class="est-head"><b>📋 部品を書き出す（${esc((f&&f.name)||'部品伝票')}）</b><button type="button" class="btn sl-x">閉じる</button></div>
-      <div class="sg-note" style="margin:8px 0">レ点を付けた部品を、部品の表に入れます（状況は「発注済」・届く日は入荷予定に入れます）。届く日は、伝票の日付を帳票出力時間・出荷元から、うちに届く日に直しています。読み間違いは、入れたあとで直せます。</div>
+      <div class="sg-note" style="margin:8px 0">${src==='ai'?'<b>AI が画像から読んだ結果です。品番・数を伝票と見比べてから入れてください。</b>':''}レ点を付けた部品を、部品の表に入れます（状況は「発注済」・届く日は入荷予定に入れます）。${src==='ai'?'届く日は伝票の日付のままです。':'届く日は、伝票の日付を帳票出力時間・出荷元から、うちに届く日に直しています。'}読み間違いは、入れたあとで直せます。</div>
       <div class="wo-scroll"><table class="wo-tbl wo-sltbl"><tr><th></th><th>品番</th><th>部品名</th><th>数</th><th style="text-align:right">単価</th><th>届く日</th></tr>
-      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}${p.eta!==p.eta0?`<small style="display:block;opacity:.7">伝票 ${p.eta0?esc(_woMD(p.eta0)):'空欄'}${/狭山/.test(p.src||'')?'・狭山':''}</small>`:''}</td></tr>`).join('')}</table></div>
+      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}${src!=='ai'&&p.eta!==p.eta0?`<small style="display:block;opacity:.7">伝票 ${p.eta0?esc(_woMD(p.eta0)):'空欄'}${/狭山/.test(p.src||'')?'・狭山':''}</small>`:''}</td></tr>`).join('')}</table></div>
       <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sl-go"${n?'':' disabled'}>レ点を付けた部品を入れる（${n}点）</button></div></div>`;
     ov.querySelector('.sl-x').onclick=()=>ov.remove();
     ov.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{ sel[+c.dataset.i]=c.checked; draw(); });
@@ -3347,6 +3358,91 @@ async function woSlipRead(key){
       _woSmallPart(j); woTouch(j,true); ov.remove(); woRenderDetail(); woRenderList(); toast(`部品を${k}点入れました（発注済）。届いたら「入荷」にレ点を付けてください`,6000); };
   };
   draw(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); }); document.body.appendChild(ov);
+}
+// ── 12/9：写真・スキャンした伝票を AI で読む（声の通訳の Apps Script 経由・Claude Sonnet 5.5）──
+//  ・お客様のお名前を AI に送らないため、部品の一覧の所だけを囲み、囲んだ中のお名前（備考など）は黒く塗ってから送る
+//  ・送る前に「この画像だけを送ります」と見せる。画像は AI に読ませるだけで、どこにも保存しない
+//  ・伝票1枚（1ページ）で AI を1回使う（およそ 2 円）
+async function _woSlipPages(blob,isImg){
+  if(isImg){ const url=URL.createObjectURL(blob); try{ const im=await new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('この写真の形式は開けません（JPEG・PNG にしてください）')); i.src=url; });
+      const c=document.createElement('canvas'), s=Math.min(1,3000/Math.max(im.naturalWidth,im.naturalHeight)); c.width=Math.round(im.naturalWidth*s); c.height=Math.round(im.naturalHeight*s); c.getContext('2d').drawImage(im,0,0,c.width,c.height); return [c]; }
+    finally{ URL.revokeObjectURL(url); } }
+  const lib=await _woPdfLib(); const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise; const out=[];
+  for(let n=1;n<=Math.min(doc.numPages,10);n++){ const pg=await doc.getPage(n), v0=pg.getViewport({scale:1}), vp=pg.getViewport({scale:Math.min(4,3000/Math.max(v0.width,v0.height))});
+    const c=document.createElement('canvas'); c.width=Math.round(vp.width); c.height=Math.round(vp.height); const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); await pg.render({canvasContext:x,viewport:vp}).promise; out.push(c); }
+  return out;
+}
+function _woRotCanvas(src,rot){ if(!rot) return src; const c=document.createElement('canvas'), q=rot%180!==0; c.width=q?src.height:src.width; c.height=q?src.width:src.height;
+  const x=c.getContext('2d'); x.translate(c.width/2,c.height/2); x.rotate(rot*Math.PI/180); x.drawImage(src,-src.width/2,-src.height/2); return c; }
+async function _woSlipAI(j,f,blob){
+  _busy('伝票を開いています…'); let pages=[];
+  try{ pages=await _woSlipPages(blob,_woFileIsImg(f&&f.name)); }catch(e){ _busy(null); toast('開けませんでした：'+(e&&e.message||e),7000); return; }
+  _busy(null); if(!pages.length){ toast('伝票を開けませんでした',5000); return; }
+  const st={pg:0,rot:0,mode:'crop',crop:null,black:[],img:null}; const R=()=>{ st.img=_woRotCanvas(pages[st.pg],st.rot); st.crop=null; st.black=[]; };
+  R();
+  const ov=document.createElement('div'); ov.className='cf-ov'; ov.style.zIndex=9600;
+  let cv=null, drag=null;
+  const paint=tmp=>{ if(!cv) return; const x=cv.getContext('2d'), W=cv.width, H=cv.height; x.clearRect(0,0,W,H); x.drawImage(st.img,0,0,W,H);
+    const rr=r=>[r.x*W,r.y*H,r.w*W,r.h*H];
+    st.black.forEach(b=>{ x.fillStyle='#000'; x.fillRect(...rr(b)); });
+    const c=st.mode==='crop'&&tmp?tmp:st.crop;
+    if(c){ x.fillStyle='rgba(0,0,0,.55)'; const [cx,cy,cw,ch]=rr(c); x.fillRect(0,0,W,cy); x.fillRect(0,cy+ch,W,H-cy-ch); x.fillRect(0,cy,cx,ch); x.fillRect(cx+cw,cy,W-cx-cw,ch);
+      x.strokeStyle='#e4ff1a'; x.lineWidth=3; x.strokeRect(cx,cy,cw,ch); }
+    if(st.mode==='paint'&&tmp){ x.fillStyle='rgba(0,0,0,.85)'; x.fillRect(...rr(tmp)); }
+  };
+  const norm=(a,b)=>({x:Math.max(0,Math.min(a.x,b.x)),y:Math.max(0,Math.min(a.y,b.y)),w:Math.min(1,Math.abs(a.x-b.x)),h:Math.min(1,Math.abs(a.y-b.y))});
+  const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}; };
+  const draw=()=>{
+    ov.innerHTML=`<div class="cf-box sh-lbox wo-slai" style="max-width:980px;width:100%"><div class="est-head"><b>📋 AI で伝票を読む（${esc((f&&f.name)||'部品伝票')}）</b><button type="button" class="btn sa-x">やめる</button></div>
+      <div class="sg-note" style="margin:6px 0">① <b>「部品の所を囲む」</b>で、部品の一覧（品番・品名・数・単価・納期）の所だけを四角く囲みます。お客様のお名前の所は囲みません。<br>② 囲んだ中にお名前（備考など）があれば、<b>「お名前を黒く塗る」</b>で塗りつぶします。<br>③ 「送る前に確かめる」で、送る画像を見てから AI に送ります。</div>
+      <div class="sa-tools"><button type="button" class="selbtn sa-m${st.mode==='crop'?' on':''}" data-m="crop">▢ 部品の所を囲む</button><button type="button" class="selbtn sa-m${st.mode==='paint'?' on':''}" data-m="paint">■ お名前を黒く塗る</button>
+        <button type="button" class="btn sa-undo"${st.black.length?'':' disabled'}>↶ 塗りを1つ戻す</button><button type="button" class="btn sa-rot">⟳ 回す</button>
+        ${pages.length>1?`<span class="sa-pg"><button type="button" class="btn sa-pv"${st.pg?'':' disabled'}>◀</button> ${st.pg+1}／${pages.length}ページ <button type="button" class="btn sa-nx"${st.pg<pages.length-1?'':' disabled'}>▶</button></span>`:''}</div>
+      <div class="sa-wrap"><canvas class="sa-cv"></canvas></div>
+      <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sa-go"${st.crop?'':' disabled'}>${st.crop?'送る前に確かめる':'まず部品の所を囲んでください'}</button></div></div>`;
+    cv=ov.querySelector('.sa-cv'); const wrap=ov.querySelector('.sa-wrap');
+    const maxW=Math.max(200,Math.min(940,(wrap.clientWidth||window.innerWidth-60))), maxH=Math.max(240,window.innerHeight*0.58), s=Math.min(maxW/st.img.width,maxH/st.img.height);
+    cv.width=Math.round(st.img.width*s); cv.height=Math.round(st.img.height*s); paint();
+    cv.onpointerdown=e=>{ e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){} drag={a:pos(e)}; };
+    cv.onpointermove=e=>{ if(!drag) return; paint(norm(drag.a,pos(e))); };
+    cv.onpointerup=cv.onpointercancel=e=>{ if(!drag) return; const r=norm(drag.a,pos(e)); drag=null; if(r.w<0.02||r.h<0.02){ paint(); return; }
+      if(st.mode==='crop') st.crop=r; else st.black.push(r); draw(); };
+    ov.querySelector('.sa-x').onclick=()=>ov.remove();
+    ov.querySelectorAll('.sa-m').forEach(b=>b.onclick=()=>{ st.mode=b.dataset.m; draw(); });
+    ov.querySelector('.sa-undo').onclick=()=>{ st.black.pop(); draw(); };
+    ov.querySelector('.sa-rot').onclick=()=>{ st.rot=(st.rot+90)%360; R(); draw(); };
+    const pv=ov.querySelector('.sa-pv'), nx=ov.querySelector('.sa-nx');
+    if(pv) pv.onclick=()=>{ st.pg--; R(); draw(); }; if(nx) nx.onclick=()=>{ st.pg++; R(); draw(); };
+    ov.querySelector('.sa-go').onclick=()=>{ if(st.crop) check(); };
+  };
+  // 送る画像を作る：囲んだ所だけを切り出し、黒く塗った所を塗る。長い辺 1600px まで小さくする
+  const make=()=>{ const W=st.img.width, H=st.img.height, c=st.crop, sx=c.x*W, sy=c.y*H, sw=Math.max(1,c.w*W), sh=Math.max(1,c.h*H);
+    const t=document.createElement('canvas'); t.width=Math.round(sw); t.height=Math.round(sh); const x=t.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,t.width,t.height); x.drawImage(st.img,sx,sy,sw,sh,0,0,t.width,t.height);
+    x.fillStyle='#000'; st.black.forEach(b=>x.fillRect(b.x*W-sx,b.y*H-sy,b.w*W,b.h*H));
+    const k=Math.min(1,1600/Math.max(t.width,t.height)); if(k>=1) return t;
+    const o=document.createElement('canvas'); o.width=Math.round(t.width*k); o.height=Math.round(t.height*k); o.getContext('2d').drawImage(t,0,0,o.width,o.height); return o; };
+  const check=()=>{ const out=make(), url=out.toDataURL('image/jpeg',0.85);
+    ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:980px;width:100%"><div class="est-head"><b>この画像だけを AI に送ります</b></div>
+      <div class="sg-note" style="margin:6px 0"><b style="color:#ff6b6b">お客様のお名前が写っていないか、確かめてください。</b>写っていたら「戻る」で黒く塗ってください。画像は読むためだけに使い、どこにも保存しません（1回およそ 2 円）。</div>
+      <div class="sa-wrap"><img src="${url}" alt="" style="max-width:100%;max-height:58vh;display:block;margin:0 auto;border:2px solid #e4ff1a"></div>
+      <div class="cf-btns" style="margin-top:10px"><button type="button" class="btn sa-back">戻る</button><button type="button" class="btn btn-primary sa-send">AI に送る</button></div></div>`;
+    ov.querySelector('.sa-back').onclick=()=>draw();
+    ov.querySelector('.sa-send').onclick=()=>send(url);
+  };
+  const send=async url=>{ const u=_woVtUrl(); if(!u){ toast('声の通訳の設定がありません',6000); return; }
+    _busy('AI が伝票を読んでいます…（10〜30秒）'); let r=null;
+    const ac=window.AbortController?new AbortController():null, tm=setTimeout(()=>{ try{ ac&&ac.abort(); }catch(e){} },90000);
+    try{ const res=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({act:'slip',mt:'image/jpeg',img:url.replace(/^data:[^,]*,/,'')}),redirect:'follow',cache:'no-store',signal:ac?ac.signal:undefined}); r=await res.json(); }
+    catch(e){ console.warn('伝票を AI で読む',e); r={ok:false,say:'AI に届きませんでした。電波を確かめて、もう一度ためしてください'}; }
+    finally{ clearTimeout(tm); _busy(null); }
+    if(!r||!r.ok){ toast((r&&r.say)||'読めませんでした',7000); return; }
+    const L=(Array.isArray(r.items)?r.items:[]).map(x=>({pno:String(x.pno||''),name:String(x.name||''),qty:+x.qty||1,price:+x.price||0,eta:/^\d{4}-\d{2}-\d{2}$/.test(x.eta||'')?x.eta:(/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'')})).filter(x=>x.pno||x.name);
+    L.forEach(p=>{ p.eta0=p.eta; });
+    if(!L.length){ toast('AI は部品を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); draw(); return; }
+    ov.remove(); const jj=_woCurJob(); if(jj!==j){ toast('ほかの車を開いたので、入れるのをやめました',5000); return; }
+    _woSlipPick(j,L,f,'ai');
+  };
+  document.body.appendChild(ov); draw();
 }
 function woPartAdd(){ const j=_woCurJob(); if(!j) return; j.parts.push({id:_woId(),name:'',qty:1,status:'未発注',eta:''}); woTouch(j,true); woRenderDetail(); }
 function woPartDel(id){ const j=_woCurJob(); if(!j) return; j.parts=j.parts.filter(p=>p.id!==id); woTouch(j,true); woRenderDetail(); woRenderList(); }
