@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="67e4364adb">
+<meta name="ark-ver" content="204a9a6069">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -6111,7 +6111,7 @@ _secInit();
     fetch(location.pathname+'?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-4095'}}).then(function(r){
       if(!r.ok) return null; return r.text();
     }).then(function(t){
-      if(!t) return; var m=t.slice(0,8192).match(/<meta name="ark-ver" content="67e4364adb"]+)"/); if(!m) return;
+      if(!t) return; var m=t.slice(0,8192).match(/<meta name="ark-ver" content="([^"]+)"/); if(!m) return;
       if(m[1]!==mine) show();
     }).catch(function(){});
   }
