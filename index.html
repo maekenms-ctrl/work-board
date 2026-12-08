@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="b6529d0574">
+<meta name="ark-ver" content="421182d29c">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -5159,7 +5159,8 @@ function _woRenderDetail(box){
     <div class="field"><label>車台番号</label><input id="wo-chassis" value="${v('chassis')}" placeholder="例：RP3-1234567" oninput="woSet('chassis',this.value)" onblur="woChassisLearn()"><div class="wo-chb" id="wo-chb">${_woChassisChips(j)}</div></div>
     ${inp('typeNo','型式指定番号','inputmode="numeric" placeholder="例：12345"')}${inp('ruiNo','類別区分番号','inputmode="numeric" placeholder="例：0001"')}
     <div class="field span2"><div class="wo-nmrow top">   <!-- 12/2：初度登録の横に走行距離 -->
-      <div class="fr"><label>初度登録（和暦）</label>${_frHtml(j.firstReg,'woFR')}</div>
+      <div class="fr"><label>初度登録（和暦）</label>${_frHtml(j.firstReg,'woFR')}
+        <label style="margin-top:10px">登録年月日</label><input type="date" value="${v('regDate')}" onchange="woSet('regDate',this.value)" style="max-width:220px"></div>   <!-- 12/8：初度登録の下に登録年月日 -->
       <div class="od"><label>走行距離（km）</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input value="${v('mileage')}" inputmode="numeric" placeholder="例：45678" style="flex:1 1 140px;min-width:120px;max-width:260px" oninput="this.value=this.value.replace(/[^0-9]/g,'');woSet('mileage',this.value)"><span class="sg-note" style="margin:0">メーターの写真から読むときは「📷 写真」の項目で</span></div></div>
       <div class="od kt"><label>型式</label><input value="${v('kata')}" placeholder="例：DBA-RP3" autocapitalize="characters" oninput="woSet('kata',this.value)"></div>   <!-- 12/8：走行距離と次回車検の間 -->
       <div class="od"><label>次回車検（有効期間の満了日）</label><input type="date" value="${v('shakenExp')}" onchange="woSet('shakenExp',this.value)" style="max-width:220px"></div>   <!-- 12/4：車検証QRから入る -->
