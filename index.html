@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="21337e5639">
+<meta name="ark-ver" content="67e4364adb">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -16,7 +16,7 @@
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}</script>
 <!-- 代車カレンダー（作業ボード・見積りツールの共通ファイル。読めなくても作業ボードはふだんどおり動く） -->
 <script src="loaner-cal.js?v=2026-12-02"></script>
-<script src="voice.js?v=2026-12-07k" defer></script>
+<script src="voice.js?v=2026-12-08a" defer></script>
 <link id="apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180.png">
 <link id="pwa-icon" rel="icon" type="image/png" href="icon-192.png">
 <style>
@@ -1470,6 +1470,9 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
       <input id="vt-url" type="url" placeholder="https://script.google.com/macros/s/…/exec" style="width:100%;margin-bottom:6px" autocomplete="off">
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn" onclick="vtSave()">保存</button><button type="button" class="btn" onclick="vtTry()">ためす</button><button type="button" class="btn" onclick="vtCopy()">📋 Siri 用の URL をコピー</button></div>
       <div id="vt-st" style="font-size:12px;margin-top:6px;color:var(--muted)"></div>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-weight:700"><input type="checkbox" id="vc-exec" style="width:22px;height:22px;accent-color:var(--accent)" onchange="vcExecSet(this.checked)"> この端末で Siri の操作を行う</label>
+      <div class="sg-note">Siri で話した操作（入庫済・工程の完了・部品入荷・配置図の移動）を、この端末の作業ボードが行います。<b>事務所の PC 1台だけ</b>オンにして、営業中は作業ボードを開いたままにしてください（スリープしない設定に）。</div>
+      <div id="vc-exec-st" style="font-size:12px;color:var(--muted)"></div>
     </div>
     <div class="sg"><h3>チーム共有 <span id="cloud-badge" style="font-size:12px;color:var(--muted)"></span></h3>
       <div class="sg-note">ログインすると、同じチームの全端末で作業指示・車両配置・写真を共有します（お客様名は共有しません。部品伝票はチームで共有し、端末には残しません）。</div>
@@ -5415,10 +5418,14 @@ async function _woShareHtml(html,fname,title){
 function _ydKind(k){ return YD_KINDS.find(x=>x.k===k)||YD_KINDS[YD_KINDS.length-1]; }
 function _ydJobsIn(id){ return JOBS.filter(j=>!j.archived&&j.slot===id); }
 // 声の通訳（AI）の URL：配置図の共有設定に入れて、チーム全員で使う（12/7）
-function vtPaint(){ const i=document.getElementById('vt-url'), st=document.getElementById('vt-st'); if(!i) return; if(document.activeElement!==i) i.value=YARD.vt||''; if(st) st.textContent=YARD.vt?'使っています':'使っていません（AI なしの読み方）'; }
-function vtSave(){ const i=document.getElementById('vt-url'); const v=String(i&&i.value||'').trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[^\s]+\/exec$/.test(v)){ toast('ウェブアプリの URL（https://script.google.com/macros/s/…/exec）を入れてください',5000); return; } YARD.vt=v; _ydChanged(); vtPaint(); toast(v?'声の通訳を使います（全員の端末に入ります）':'声の通訳を止めました',4000); }
-function vtCopy(){ if(!YARD.vt){ toast('先に URL を保存してください'); return; } const u=YARD.vt+'?text='; const ok=()=>toast('コピーしました。ショートカットの「URLの内容を取得」の URL 欄に貼り付けてください',5000); if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,()=>prompt('この文字をコピーしてください',u)); else prompt('この文字をコピーしてください',u); }
-async function vtTry(){ const st=document.getElementById('vt-st'); if(!YARD.vt){ toast('先に URL を保存してください'); return; } if(st) st.textContent='ためしています…'; try{ const r=await fetch(YARD.vt+'?text='+encodeURIComponent('1234 鈑金 完了'),{cache:'no-store',redirect:'follow'}); const j=await r.json(); if(st) st.textContent=j.ok?('OK：「1234 鈑金 完了」→ '+(j.r&&j.r.say||'')):('うまくいきません：'+(j.say||j.error||'')); }catch(e){ if(st) st.textContent='つながりません：'+_netMsg(e); } }
+function vtPaint(){ const i=document.getElementById('vt-url'), st=document.getElementById('vt-st'); if(!i) return; if(document.activeElement!==i) i.value=YARD.vt||''; if(st) st.textContent=YARD.vt?('使っています'+(/[?&]k=/.test(YARD.vt)?'':'（合言葉 ?k=… がまだ付いていません。Siri だけで終わらせる形には必要です）')):'使っていません（AI なしの読み方）'; vcExecPaint(); }
+// 12/8：Siri の操作をこの端末で行う（事務所の PC 1台だけ）
+function vcExecSet(on){ if(!window.ARKVOICE||!ARKVOICE.execOn){ toast('声の操作の読み込みがまだです。少ししてから押してください'); return; } ARKVOICE.execOn(!!on); toast(on?'この端末で Siri の操作を行います':'この端末では Siri の操作を行いません',4000); setTimeout(vcExecPaint,3500); vcExecPaint(); }
+function vcExecPaint(){ const c=document.getElementById('vc-exec'), st=document.getElementById('vc-exec-st'); if(!c||!window.ARKVOICE||!ARKVOICE.execOn) return; c.checked=ARKVOICE.execOn(); const s=ARKVOICE.execState(); if(st) st.textContent=s==='on'?'● 待っています（Siri の頼みを受け付けます）':s==='wait'?'○ チーム共有にログインして、ロックを解除すると受け付けます':''; }
+function _vtSep(u){ return u.indexOf('?')>=0?'&':'?'; }
+function vtSave(){ const i=document.getElementById('vt-url'); const v=String(i&&i.value||'').trim(); if(v&&!/^https:\/\/script\.google\.com\/macros\/s\/[^\s?]+\/exec(\?k=[A-Za-z0-9]{16,64})?$/.test(v)){ toast('ウェブアプリの URL（https://script.google.com/macros/s/…/exec?k=合言葉）を入れてください',5000); return; } YARD.vt=v; _ydChanged(); vtPaint(); toast(v?'声の通訳を使います（全員の端末に入ります）':'声の通訳を止めました',4000); }
+function vtCopy(){ if(!YARD.vt){ toast('先に URL を保存してください'); return; } const u=YARD.vt+_vtSep(YARD.vt)+'siri=1&text='; const ok=()=>toast('コピーしました。ショートカットの「URL」に貼り付けてください',5000); if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(ok,()=>prompt('この文字をコピーしてください',u)); else prompt('この文字をコピーしてください',u); }
+async function vtTry(){ const st=document.getElementById('vt-st'); if(!YARD.vt){ toast('先に URL を保存してください'); return; } if(st) st.textContent='ためしています…'; try{ const r=await fetch(YARD.vt+_vtSep(YARD.vt)+'text='+encodeURIComponent('1234 鈑金 完了'),{cache:'no-store',redirect:'follow'}); const j=await r.json(); if(st) st.textContent=j.ok?('OK：「1234 鈑金 完了」→ '+(j.r&&j.r.say||'')):('うまくいきません：'+(j.say||j.error||'')); }catch(e){ if(st) st.textContent='つながりません：'+_netMsg(e); } }
 function _ydChanged(){ YARD.updated=new Date().toISOString(); _ydSaveLocal(); _ydBakSave(); clearTimeout(YD._t); YD._pend=true; YD._t=setTimeout(()=>{ YD._pend=false; _ydCloudPut(); },400); }
 // 配置図の表示（区分×段階を色の濃淡と文字で）
 const YD_CATS=['鈑金','整備','車検','その他'];
@@ -6104,7 +6111,7 @@ _secInit();
     fetch(location.pathname+'?v='+Date.now(),{cache:'no-store',headers:{Range:'bytes=0-4095'}}).then(function(r){
       if(!r.ok) return null; return r.text();
     }).then(function(t){
-      if(!t) return; var m=t.slice(0,8192).match(/<meta name="ark-ver" content="([^"]+)"/); if(!m) return;
+      if(!t) return; var m=t.slice(0,8192).match(/<meta name="ark-ver" content="67e4364adb"]+)"/); if(!m) return;
       if(m[1]!==mine) show();
     }).catch(function(){});
   }

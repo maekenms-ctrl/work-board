@@ -8,7 +8,7 @@
 //  ・ARK通知の 🎤 で聞いた文は、ARK（hub.html）を通して {ark:'voice'} で届く。ARK の外では #voice=… で届く
 (function(){
 'use strict';
-var VC_VER='2026-12-07k';
+var VC_VER='2026-12-08a';
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition||null;
 var V={rec:null};
 
@@ -61,7 +61,7 @@ function moveTo(t,x){ var a=t.slice(x.e); return /^(ヘ|マデ)/.test(a)||/^ニ(
 
 // ── 車を探す（工場にいる車＝納車済でない作業指示）──
 function G(n){   // 作業ボードの let/const の値は window から見えないので、名前で直接読む
-  try{ switch(n){ case 'JOBS': return JOBS; case 'YARD': return YARD; case 'WO_STEPS': return WO_STEPS; case 'M_TILES': return M_TILES; case 'WO_CUR': return WO_CUR; case 'SEC': return SEC; } }catch(e){}
+  try{ switch(n){ case 'JOBS': return JOBS; case 'YARD': return YARD; case 'WO_STEPS': return WO_STEPS; case 'M_TILES': return M_TILES; case 'WO_CUR': return WO_CUR; case 'SEC': return SEC; case 'CLOUD': return CLOUD; case 'WO_DEV': return WO_DEV; } }catch(e){}
   return null; }
 function liveJobs(){ return (G('JOBS')||[]).filter(function(j){ return j&&!j.archived&&!j.deleted; }); }
 function plateDigits(j){ try{ return String(_ydPlate(j.plate)||'').replace(/\D/g,''); }catch(e){ return ''; } }
@@ -336,46 +336,117 @@ function doCmd(cmd,j,heard,pre){
     document.getElementById('vc-map').onclick=function(){ close(); try{ ydLocate(j.id); }catch(e){} }; document.getElementById('vc-x').onclick=close; say(t); return; }
   if(cmd.k==='menu'){ menu(j,heard); return; }
   if(locked()){ close(); try{ toast('ロックを解除してから操作してください'); }catch(e){} return; }
+  var p=plan(cmd,j); if(!p) return;
+  if(p.msg){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">'+esc(p.msg)+'</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say(p.msg); return; }
+  confirmDo(p.q,function(){ p.fn(); say(p.done); },p.undo,pre);
+}
+// 12/8：作業指示を変える操作の中身（画面の 🎤 と、Siri＝事務所の PC の作業ボードで同じものを使う）
+//  返すもの：{msg}＝できない理由 ／ {q:確認の文, what:何をするか, fn:行う, done:行ったあとの文, undo:元に戻す}
+function plan(cmd,j){
+  var lab=carLabel(j);
   if(cmd.k==='stepDone'&&cmd.step==='next'){ var nx=typeof woNext==='function'?woNext(j):null;
-    if(!nx){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">残っている工程はありません</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('残っている工程はありません'); return; }
+    if(!nx) return {msg:'残っている工程はありません'};
     cmd={k:'stepDone',car:cmd.car,step:nx.k}; }
   if(cmd.k==='stepDone'){
     var st=(j.steps||{})[cmd.step], nm=stepName(cmd.step);
-    if(!st||!st.need){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">この車には「'+esc(nm)+'」の工程がありません</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('この車には'+nm+'の工程がありません'); return; }
-    if(st.done){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">「'+esc(nm)+'」はもう完了です</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say(nm+'はもう完了です'); return; }
+    if(!st||!st.need) return {msg:'この車には「'+nm+'」の工程がありません'};
+    if(st.done) return {msg:'「'+nm+'」はもう完了です'};
     var old={done:st.done,at:st.at,doneDate:st.doneDate};
-    confirmDo(lab+' の '+nm+' を完了にしますか？',function(){
-      st.done=true; st.at=new Date().toISOString(); st.doneDate=_woToday();
-      woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
-      try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} say(nm+'を完了にしました'); },
-      function(){ ['done','at','doneDate'].forEach(function(k){ if(old[k]===undefined) delete st[k]; else st[k]=old[k]; });
-        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：'+nm+'の完了を元に戻しました',4000); }catch(e){} },pre);
-    return; }
+    return {q:lab+' の '+nm+' を完了にしますか？',what:lab+' の '+nm+' の完了',done:nm+'を完了にしました',
+      fn:function(){ st.done=true; st.at=new Date().toISOString(); st.doneDate=_woToday();
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
+        try{ toast(lab+'：'+nm+'を完了にしました',4000); }catch(e){} },
+      undo:function(){ ['done','at','doneDate'].forEach(function(k){ if(old[k]===undefined) delete st[k]; else st[k]=old[k]; });
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：'+nm+'の完了を元に戻しました',4000); }catch(e){} }}; }
   if(cmd.k==='checkIn'){
-    if(j.inChecked!==false){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">もう入庫済です</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('もう入庫済です'); return; }
+    if(j.inChecked!==false) return {msg:'もう入庫済です'};
     var ln=j.loanerUse===true&&j.loanerCar, oIn=j.inDate;
-    confirmDo(lab+' を入庫済にしますか？'+(ln?'（代車を貸出中にします）':''),function(){
-      var msg=['入庫済にしました']; try{ msg=_woCheckInCore(j); }catch(e){ j.inChecked=true; j.inAt=new Date().toISOString(); }
-      woTouch(j,true); try{ woRenderAll(); toast(lab+'：'+msg.join('。'),4500); }catch(e){} say('入庫済にしました'); },
-      function(){ j.inChecked=false; delete j.inAt; if(oIn===undefined) delete j.inDate; else j.inDate=oIn;
-        woTouch(j,true); try{ woRenderAll(); toast(lab+'：未入庫に戻しました'+(ln?'（代車は代車の画面で直してください）':''),5000); }catch(e){} },pre);
-    return; }
+    return {q:lab+' を入庫済にしますか？'+(ln?'（代車を貸出中にします）':''),what:lab+' の入庫済',done:'入庫済にしました',
+      fn:function(){ var msg=['入庫済にしました']; try{ msg=_woCheckInCore(j); }catch(e){ j.inChecked=true; j.inAt=new Date().toISOString(); }
+        woTouch(j,true); try{ woRenderAll(); toast(lab+'：'+msg.join('。'),4500); }catch(e){} },
+      undo:function(){ j.inChecked=false; delete j.inAt; if(oIn===undefined) delete j.inDate; else j.inDate=oIn;
+        woTouch(j,true); try{ woRenderAll(); toast(lab+'：未入庫に戻しました'+(ln?'（代車は代車の画面で直してください）':''),5000); }catch(e){} }}; }
   if(cmd.k==='partsIn'){
     var wait=(j.parts||[]).filter(function(p){ return p.status==='未発注'||p.status==='発注済'; }), oldIn=j.partsInAt, oldSt=wait.map(function(p){ return p.status; });
-    confirmDo(lab+' の部品入荷を、ARK通知で全員に知らせますか？'+(wait.length?'（'+wait.map(function(p){ return p.name||'部品'; }).join('・')+' を入荷済にします）':''),function(){
-      wait.forEach(function(p){ p.status='入荷済'; }); j.partsInAt=new Date().toISOString();
-      woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
-      try{ toast(lab+'：部品入荷を知らせました',4000); }catch(e){} say('部品入荷を知らせました'); },
-      function(){ wait.forEach(function(p,i){ p.status=oldSt[i]; }); if(oldIn===undefined) delete j.partsInAt; else j.partsInAt=oldIn;
-        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：部品の状態を元に戻しました（送った通知は残ります）',5000); }catch(e){} },pre);
-    return; }
+    return {q:lab+' の部品入荷を、ARK通知で全員に知らせますか？'+(wait.length?'（'+wait.map(function(p){ return p.name||'部品'; }).join('・')+' を入荷済にします）':''),what:lab+' の部品入荷',done:'部品入荷を知らせました',
+      fn:function(){ wait.forEach(function(p){ p.status='入荷済'; }); j.partsInAt=new Date().toISOString();
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); }catch(e){}
+        try{ toast(lab+'：部品入荷を知らせました',4000); }catch(e){} },
+      undo:function(){ wait.forEach(function(p,i){ p.status=oldSt[i]; }); if(oldIn===undefined) delete j.partsInAt; else j.partsInAt=oldIn;
+        woTouch(j,true); try{ woRenderList(); ydRender(); if(G('WO_CUR')===j.id) woRenderDetail(); toast(lab+'：部品の状態を元に戻しました（送った通知は残ります）',5000); }catch(e){} }}; }
   if(cmd.k==='move'){
-    var sp=cmd.space; if(j.slot===sp.id){ panel('<div class="vc-h">ℹ️ '+esc(lab)+'</div><div class="vc-heard">もう「'+esc(sp.name)+'」にあります</div><div class="vc-btns"><button type="button" id="vc-x">閉じる</button></div>'); document.getElementById('vc-x').onclick=close; say('もう'+sp.name+'にあります'); return; }
+    var sp=cmd.space; if(j.slot===sp.id) return {msg:'もう「'+sp.name+'」にあります'};
     var o=j.slot||'', occ=liveJobs().filter(function(x){ return x!==j&&x.slot===sp.id; }).map(function(x){ return x.id; });
-    confirmDo(lab+' を 配置図の「'+sp.name+'」へ移しますか？',function(){ try{ ydMoveOrSwap(j.id,sp.id); }catch(e){ try{ ydMove(j.id,sp.id); }catch(_){} } say(sp.name+'へ移しました'); },
-      function(){ try{ if(o) ydMoveOrSwap(j.id,o); else ydMove(j.id,''); occ.forEach(function(id){ var x=liveJobs().find(function(y){ return y.id===id; }); if(x&&x.slot!==sp.id) ydMove(id,sp.id); }); }catch(e){ console.warn(e); } },pre);
-    return; }
+    var full=typeof _ydFull==='function'?_ydFull(sp.id,String(j.id)):null, sw='';
+    if(full&&occ.length===1){ var oj=liveJobs().find(function(x){ return x.id===occ[0]; }); sw='（「'+sp.name+'」の '+(oj?carLabel(oj):'車')+' と入れ替えます）'; }
+    else if(full&&occ.length!==1) return {msg:'「'+sp.name+'」はいっぱいです'};
+    return {q:lab+' を 配置図の「'+sp.name+'」へ移しますか？'+sw,what:lab+' の「'+sp.name+'」への移動',done:sp.name+'へ移しました',memo:!!sp.memo,
+      fn:function(){ try{ ydMoveOrSwap(j.id,sp.id); }catch(e){ try{ ydMove(j.id,sp.id); }catch(_){} } },
+      undo:function(){ try{ if(o) ydMoveOrSwap(j.id,o); else ydMove(j.id,''); occ.forEach(function(id){ var x=liveJobs().find(function(y){ return y.id===id; }); if(x&&x.slot!==sp.id) ydMove(id,sp.id); }); }catch(e){ console.warn(e); } }}; }
+  return null;
 }
+
+// ── 12/8：Siri だけで終わらせる（事務所の PC の作業ボードが行う）──
+//  ・声の通訳（Apps Script）が、通訳した頼みを共有の comments に {kind:'vq', st:'new', r, text} で置く
+//  ・「この端末で Siri の操作を行う」をオンにした端末（事務所の PC 1台）が読み、車を確かめて {st:'ask', say:'…。よいですか？'} を書く
+//  ・Siri で「はい」→ 通訳が {st:'go'} にする → この端末が行い {st:'done', say:'…しました'} を書く
+//  ・車が見つからない・2台ある・できない操作のときは {st:'ng', say:理由}。場所を聞いたときは {st:'done', say:答え}
+var RX={un:null,pend:{},busy:{},ran:{},last:null};
+function execOn(v){ if(v!==undefined){ try{ localStorage.setItem('vc-exec',v?'1':'0'); }catch(e){} rxTick(); } try{ return localStorage.getItem('vc-exec')==='1'; }catch(e){ return false; } }
+function execState(){ if(!execOn()) return 'off'; return RX.un?'on':'wait'; }
+function rxOff(){ try{ if(RX.un) RX.un(); }catch(e){} RX.un=null; }
+function rxTick(){
+  var C=G('CLOUD'), want=execOn()&&C&&C.started&&C.db&&C.fb&&C.fb.fs&&!locked();
+  if(want&&!RX.un){ var fs=C.fb.fs;
+    RX.un=fs.onSnapshot(fs.query(fs.collection(C.db,'comments'),fs.where('kind','==','vq')),function(snap){
+      snap.docChanges().forEach(function(ch){ if(ch.type!=='removed') rxDoc(ch.doc.id,ch.doc.data()); }); },
+      function(e){ console.warn('Siri の操作',e); rxOff(); }); }
+  else if(!want&&RX.un) rxOff();
+}
+function rxDoc(id,d){
+  var C=G('CLOUD'), fs=C.fb.fs, ref=fs.doc(C.db,'comments',id), me=G('WO_DEV')||'pc';
+  var at=d.at&&d.at.toMillis?d.at.toMillis():0;
+  if(at&&Date.now()-at>10*60000){ if(!RX.busy[id]){ RX.busy[id]=1; fs.deleteDoc(ref).catch(function(){}); } return; }   // 10分たった頼みは消す
+  if(d.st==='new'&&!RX.busy[id]){ RX.busy[id]=1;
+    fs.runTransaction(C.db,function(tx){ return tx.get(ref).then(function(x){ if(!x.exists()||x.data().st!=='new') throw new Error('taken'); tx.update(ref,{st:'busy',ex:me}); }); })
+      .then(function(){ var r; try{ r=rxPlan(d); }catch(e){ console.warn(e); r={say:'作業ボードで読めませんでした'}; } RX.pend[id]=r;
+        return fs.updateDoc(ref,{st:r.fn?'ask':(r.ok?'done':'ng'),say:r.say}); })
+      .catch(function(e){ if(String(e&&e.message)!=='taken') console.warn('Siri の操作',e); });
+    return; }
+  if(d.st==='go'&&d.ex===me&&!RX.ran[id]){ RX.ran[id]=1;
+    var p=RX.pend[id]; if(!p||!p.fn){ try{ p=rxPlan(d); }catch(e){ p={say:'作業ボードで読めませんでした'}; } }
+    var out;
+    if(!p.fn) out={st:'ng',say:p.say};
+    else if(locked()) out={st:'ng',say:'事務所のパソコンの作業ボードがロックされています'};
+    else { try{ p.fn(); if(p.undo) RX.last={undo:p.undo,what:p.what,at:Date.now()}; out={st:'done',say:p.done}; }catch(e){ console.warn(e); out={st:'ng',say:'作業ボードで行えませんでした'}; } }
+    delete RX.pend[id];
+    fs.updateDoc(ref,out).catch(function(e){ console.warn('Siri の操作',e); }); }
+}
+// 通訳の結果 → Siri に言う文と、行うこと
+function rxPlan(d){
+  var r=d.r||{};
+  if(r.action==='undo'){ var L=RX.last;
+    if(!L||Date.now()-L.at>15*60000) return {say:'元に戻せる操作がありません'};
+    return {say:'さっきの、'+L.what+'を元に戻します。よいですか？',what:'元に戻す',done:'元に戻しました',fn:function(){ RX.last=null; L.undo(); }}; }
+  var cmd=fromAI(r);
+  if(!cmd) return {say:'分かりませんでした。もう一度、車の番号とすることを話してください'};
+  var car=cmd.car||{list:[]};
+  if(!car.list.length){ if(car.bySpace) return {say:car.bySpace.name+'に車がありません'};
+    if(car.said) return {say:'その車が見つかりません'};
+    return {say:'どの車か分かりませんでした。番号か車種も一緒に話してください'}; }
+  if(car.list.length>1) return {say:car.list.length+'台あります。'+car.list.slice(0,4).map(function(j){ var s=slotName(j); return carLabel(j)+(s?'、'+s:''); }).join('。')+'。番号か車種を足して、もう一度話してください'};
+  var j=car.list[0], lab=carLabel(j);
+  if(cmd.k==='where'){ var s=slotName(j), nx=typeof woNext==='function'?woNext(j):null;
+    return {ok:1,say:(s?lab+'は'+s+'です':lab+'は配置図に置かれていません')+(nx?'。今は'+stepName(nx.k)+'です':'')}; }
+  if(cmd.k==='menu') return {say:lab+'ですね。することも一緒に話してください。例えば、鈑金完了、部品入荷'};
+  if(cmd.k==='open'||cmd.k==='sec') return {say:'それは作業ボードの画面で見てください'};
+  var p=plan(cmd,j);
+  if(!p) return {say:'分かりませんでした'};
+  if(p.msg) return {say:lab+'。'+p.msg};
+  if(p.memo) return {say:'その置き場所へは、作業ボードの画面で移してください'};
+  return {say:p.q.replace(/ますか？/,'ます')+'。よいですか？',what:p.what,done:p.done,fn:p.fn,undo:p.undo};
+}
+setInterval(rxTick,3000);
 
 // ── ボタン・ほかの画面からの合図 ──
 function addBtn(){ if(document.getElementById('vc-btn')) return; css(); var b=document.createElement('button'); b.type='button'; b.id='vc-btn'; b.title='話して操作'; b.setAttribute('aria-label','話して操作'); b.textContent='🎤'; b.onclick=start; document.body.appendChild(b); place(); setInterval(place,800); addEventListener('resize',place); }
@@ -395,5 +466,5 @@ window.addEventListener('message',function(e){ if(e.origin!==location.origin) re
 window.addEventListener('hashchange',fromHash);
 function init(){ addBtn(); fromHash(); }
 if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
-window.ARKVOICE={ver:VC_VER,run:run,parse:parse,fromAI:fromAI,vtUrl:vtUrl,start:start,norm:norm,spaceForms:spaceForms};
+window.ARKVOICE={ver:VC_VER,run:run,parse:parse,fromAI:fromAI,vtUrl:vtUrl,start:start,norm:norm,spaceForms:spaceForms,execOn:execOn,execState:execState,_rxPlan:rxPlan,_rxDoc:rxDoc};
 })();
