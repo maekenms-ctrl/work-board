@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="5b9bb61610">
+<meta name="ark-ver" content="97ec9f828e">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2178,21 +2178,25 @@ function _woYmEra(ym){ const m=String(ym||'').match(/^(\d{4})-(\d{1,2})/); if(!m
   const n=y-b; return `${y}年${mo}月（${g}${n===1?'元':n}年${mo}月）`; }
 // ── 12/2：初度登録を和暦（令和・平成・昭和）で入れる。中で持つのは今までどおり西暦の「YYYY-MM」。横に西暦を小さく出す ──
 const FR_ERA={'令和':2018,'平成':1988,'昭和':1925};
-function _frToYm(g,y,m){ y=String(y||'').normalize('NFKC').replace(/元/,'1').replace(/\D/g,''); m=+m||0; if(!FR_ERA[g]||!y||!m||m<1||m>12) return ''; const Y=FR_ERA[g]+(+y); if(+y<1||+y>64) return ''; return Y+'-'+String(m).padStart(2,'0'); }
-function _frParts(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})/); if(!mm) return {g:'令和',y:'',m:''}; const Y=+mm[1], mo=+mm[2], k=Y*100+mo;
-  const g=k>=201905?'令和':k>=198902?'平成':'昭和'; return {g,y:String(Y-FR_ERA[g]),m:String(mo)}; }
-function _frAD(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})/); return mm?`西暦 ${+mm[1]}年${+mm[2]}月`:''; }
-function _frHtml(ym,cb){ const p=_frParts(ym);
-  return `<span class="fr-w" data-cb="${cb}"><select class="fr-g" onchange="_frChange(this)">${Object.keys(FR_ERA).map(g=>`<option${g===p.g?' selected':''}>${g}</option>`).join('')}</select>`
+// 12/8：登録年月日も同じ入れ方（日もある）。中で持つのは西暦の「YYYY-MM-DD」。年号の境目は日で見る（平成 1989/1/8〜・令和 2019/5/1〜）
+function _frToYm(g,y,m,d){ y=String(y||'').normalize('NFKC').replace(/元/,'1').replace(/\D/g,''); m=+m||0; if(!FR_ERA[g]||!y||!m||m<1||m>12) return ''; const Y=FR_ERA[g]+(+y); if(+y<1||+y>64) return '';
+  const ym=Y+'-'+String(m).padStart(2,'0'); if(d===undefined) return ym; d=+d||0; if(d<1||d>new Date(Y,m,0).getDate()) return ''; return ym+'-'+String(d).padStart(2,'0'); }
+function _frParts(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/); if(!mm) return {g:'令和',y:'',m:'',d:''}; const Y=+mm[1], mo=+mm[2], dd=mm[3]?+mm[3]:0;
+  const g=dd?(Y*10000+mo*100+dd>=20190501?'令和':Y*10000+mo*100+dd>=19890108?'平成':'昭和'):(Y*100+mo>=201905?'令和':Y*100+mo>=198902?'平成':'昭和'); return {g,y:String(Y-FR_ERA[g]),m:String(mo),d:dd?String(dd):''}; }
+function _frAD(ym){ const mm=String(ym||'').match(/^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?/); return mm?`西暦 ${+mm[1]}年${+mm[2]}月${mm[3]?(+mm[3])+'日':''}`:''; }
+function _frHtml(ym,cb,day){ const p=_frParts(ym);
+  return `<span class="fr-w" data-cb="${cb}"${day?' data-day="1"':''}><select class="fr-g" onchange="_frChange(this)">${Object.keys(FR_ERA).map(g=>`<option${g===p.g?' selected':''}>${g}</option>`).join('')}</select>`
     +`<input class="fr-y" inputmode="numeric" maxlength="2" placeholder="年" value="${p.y}" oninput="_frChange(this)" onchange="_frChange(this)"><span class="fr-u">年</span>`
     +`<select class="fr-m" onchange="_frChange(this)"><option value="">月</option>${Array.from({length:12},(_,i)=>`<option value="${i+1}"${String(i+1)===p.m?' selected':''}>${i+1}</option>`).join('')}</select><span class="fr-u">月</span>`
+    +(day?`<select class="fr-m fr-d" onchange="_frChange(this)"><option value="">日</option>${Array.from({length:31},(_,i)=>`<option value="${i+1}"${String(i+1)===p.d?' selected':''}>${i+1}</option>`).join('')}</select><span class="fr-u">日</span>`:'')
     +`<small class="fr-ad">${_frAD(ym)}</small></span>`; }
-function _frChange(el){ const w=el.closest('.fr-w'); if(!w) return; const ad=w.querySelector('.fr-ad'), cb=window[w.dataset.cb];
-  const g=w.querySelector('.fr-g').value, y=w.querySelector('.fr-y').value.trim(), m=w.querySelector('.fr-m').value;
-  if(!y&&!m){ if(ad) ad.textContent=''; if(typeof cb==='function') cb(''); return; }   // 年も月も消した → 初度登録なし
-  const ym=_frToYm(g,y,m);
-  if(!ym){ if(ad) ad.textContent=y&&m?'（年が正しくありません）':''; return; }   // 入れている途中
+function _frChange(el){ const w=el.closest('.fr-w'); if(!w) return; const ad=w.querySelector('.fr-ad'), cb=window[w.dataset.cb], day=!!w.dataset.day;
+  const g=w.querySelector('.fr-g').value, y=w.querySelector('.fr-y').value.trim(), m=w.querySelector('.fr-m:not(.fr-d)').value, d=day?w.querySelector('.fr-d').value:undefined;
+  if(!y&&!m&&!d){ if(ad) ad.textContent=''; if(typeof cb==='function') cb(''); return; }   // 全部消した → なし
+  const ym=_frToYm(g,y,m,d);
+  if(!ym){ if(ad) ad.textContent=y&&m&&(!day||d)?(day?'（日付が正しくありません）':'（年が正しくありません）'):''; return; }   // 入れている途中
   if(ad) ad.textContent=_frAD(ym); if(typeof cb==='function') cb(ym); }
+function woRegD(v){ woSet('regDate',v); }
 function woFR(ym){ woSet('firstReg',ym); }
 function _woEraOnly(ym){ const m=_woYmEra(ym).match(/（(.+)）/); return m?m[1]:''; }   // 欄の横に元号だけ（西暦は欄に出ている）
 function _woTitle(j){ return j.plate||j.car||'（未入力）'; }
@@ -5169,7 +5173,7 @@ function _woRenderDetail(box){
     ${inp('typeNo','型式指定番号','inputmode="numeric" placeholder="例：12345"')}${inp('ruiNo','類別区分番号','inputmode="numeric" placeholder="例：0001"')}
     <div class="field span2"><div class="wo-nmrow top">   <!-- 12/2：初度登録の横に走行距離 -->
       <div class="fr"><label>初度登録（和暦）</label>${_frHtml(j.firstReg,'woFR')}
-        <label style="margin-top:10px">登録年月日</label><input type="date" value="${v('regDate')}" onchange="woSet('regDate',this.value)" style="max-width:220px"></div>   <!-- 12/8：初度登録の下に登録年月日 -->
+        <label style="margin-top:10px">登録年月日（和暦）</label>${_frHtml(j.regDate,'woRegD',1)}</div>   <!-- 12/8：初度登録の下に登録年月日 -->
       <div class="od"><label>走行距離（km）</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input value="${v('mileage')}" inputmode="numeric" placeholder="例：45678" style="flex:1 1 140px;min-width:120px;max-width:260px" oninput="this.value=this.value.replace(/[^0-9]/g,'');woSet('mileage',this.value)"><span class="sg-note" style="margin:0">メーターの写真から読むときは「📷 写真」の項目で</span></div></div>
       <div class="od kt"><label>型式</label><input value="${v('kata')}" placeholder="例：DBA-RP3" autocapitalize="characters" oninput="woSet('kata',this.value)"></div>   <!-- 12/8：走行距離と次回車検の間 -->
       <div class="od"><label>次回車検（有効期間の満了日）</label><input type="date" value="${v('shakenExp')}" onchange="woSet('shakenExp',this.value)" style="max-width:220px"></div>   <!-- 12/4：車検証QRから入る -->
