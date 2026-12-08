@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="ddabcf714b">
+<meta name="ark-ver" content="aab0589be8">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -608,7 +608,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ptbl td.pchk{white-space:nowrap}.wo-ck{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-weight:800;font-size:14px;cursor:pointer}
 .wo-ck input{width:22px;height:22px;margin:0;cursor:pointer}.wo-ck.in input{accent-color:#34d399}.wo-ck.bill input{accent-color:#f59e0b}
 .wo-ptbl tr.p-in td:first-child input{border-color:#34d399}.wo-ptbl tr.p-bill .wo-ck.bill{color:#f59e0b}
-.wo-pno{display:block;font-size:11px;color:var(--muted);margin-top:2px;word-break:break-all}
+.wo-pno{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5}
+.wo-pno .pn{color:#7dd3fc;font-weight:700;letter-spacing:.3px;white-space:nowrap}.wo-pno .pr{color:#fde047;font-weight:700;white-space:nowrap}
 .wo-bill{font-size:12px;color:#f59e0b}.wo-bill.ok{color:#34d399}
 .wo-pwait{padding:8px 10px!important;color:#ff6b6b;font-weight:700;font-size:13px;border:1px dashed #ff5c5c!important;border-radius:8px}
 .wo-slip-x{padding:4px 10px;font-size:13px;white-space:nowrap}
@@ -3259,14 +3260,31 @@ function _woBillSum(j){ const L=(j.parts||[]).filter(p=>p.status!=='不要'&&!p.
 // ── 12/8：部品伝票の PDF から部品を書き出す（PDF の文字を、この端末の中で読むだけ。どこにも送らない）──
 //  ・見出し（No・部品名・数量・単価・お届予定日）の位置から列を決め、1行ずつ 品番・部品名・数・単価・届く日 を拾う
 //  ・パソコンで作られた PDF だけ。写真やスキャンした PDF は字を読めないので、今までどおり手で入れる
+// 12/8：ホンダパーツの伝票の「お届予定日」を、うちに届く日に直す（帳票出力日・帳票出力時間を見る）
+//  ・出荷元が「狭山」：ホンダアクセスの引当て入荷表のとおり（月→金・火→土・水→月・木→月・金→火・土→木）。15:30 を過ぎた注文は次の日の注文
+//  ・それ以外で日付あり：1日前（日曜・祝日なら、さらに前の日）。例 12/07 → 12/05（6日が日曜）
+//  ・日付なし（近くの在庫）：帳票出力時間が 12:00:00 まではその日、過ぎたら次の日（日曜・祝日は飛ばす）
+function _woYmdD(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _woOffDay(d){ return d.getDay()===0||(typeof jpHolidays==='function'&&!!jpHolidays(d.getFullYear())[_woYmdD(d)]); }
+function _woSlipEta(eta,src,pr){
+  if(!pr||!pr.d) return eta;
+  const day=x=>new Date(x+'T00:00:00'), sec=String(pr.t||'0:0:0').split(':').reduce((a,v)=>a*60+(+v||0),0);
+  if(/狭山/.test(src||'')){ const o=day(pr.d); if(sec>15*3600+30*60) o.setDate(o.getDate()+1); if(o.getDay()===0) o.setDate(o.getDate()+1);
+    o.setDate(o.getDate()+[0,4,4,5,4,4,5][o.getDay()]); return _woYmdD(o); }
+  if(eta){ const d=day(eta); do{ d.setDate(d.getDate()-1); }while(_woOffDay(d)); return _woYmdD(d); }
+  const d=day(pr.d); if(sec>12*3600){ do{ d.setDate(d.getDate()+1); }while(_woOffDay(d)); } return _woYmdD(d);
+}
 async function _woSlipParse(blob){
   const lib=await _woPdfLib();
   const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),cMapUrl:WO_PDFJS+'../cmaps/',cMapPacked:true,standardFontDataUrl:WO_PDFJS+'../standard_fonts/'}).promise;
-  const out=[]; const PN=/^(?=.*\d)[0-9A-Z]{3,6}(?:-[0-9A-Z]{2,6}){1,3}$/, PN2=/^(?=.*\d)(?=.*[A-Z])[0-9A-Z]{8,15}$/, NUM=/^[\d,]+$/, DT=/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/;
+  const out=[]; let pr=null; const PN=/^(?=.*\d)[0-9A-Z]{3,6}(?:-[0-9A-Z]{2,6}){1,3}$/, PN2=/^(?=.*\d)(?=.*[A-Z])[0-9A-Z]{8,15}$/, NUM=/^[\d,]+$/, DT=/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/;
   for(let pn=1;pn<=Math.min(doc.numPages,20);pn++){
     const pg=await doc.getPage(pn), tc=await pg.getTextContent();
     const it=tc.items.map(i=>({s:String(i.str||'').normalize('NFKC').trim(),x:i.transform[4],y:i.transform[5],w:i.width||0})).filter(i=>i.s);
     const hd=re=>it.filter(i=>re.test(i.s)).sort((a,b)=>b.y-a.y||a.x-b.x)[0]||null;
+    const lab=(re,vre)=>{ const L=it.find(i=>re.test(i.s)); if(!L) return ''; const v=it.filter(i=>vre.test(i.s)&&Math.abs(i.y-L.y)<4&&i.x>L.x).sort((a,b)=>a.x-b.x)[0]; return v?v.s:''; };
+    if(!pr){ const d=lab(/帳票出力日/,DT), m=d.match(DT); if(m) pr={d:(m[1].length===2?'20'+m[1]:m[1])+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'),t:lab(/帳票出力時間|帳票出力時刻/,/^\d{1,2}:\d{2}(:\d{2})?$/)}; }
+    const hSrc=hd(/^出荷元$/);
     const hName=hd(/部品名|品名|品目|名称/), hQty=it.filter(i=>/^(数量|数|個数)$/.test(i.s)).sort((a,b)=>a.x-b.x)[0]||null, hPrice=hd(/小売単価/)||hd(/単価|定価/), hEta=hd(/お届予定日|納期|入荷予定|お届/), hNo=hd(/^(No|NO|№|番号)$/);
     const hY=Math.max(...[hName,hQty,hPrice,hEta].filter(Boolean).map(h=>h.y),-1e9), top=hY>-1e9?hY-4:1e9;
     const body=it.filter(i=>i.y<top);
@@ -3289,9 +3307,11 @@ async function _woSlipParse(blob){
       const dt=row.filter(i=>DT.test(i.s)).sort((a,b)=>(hEta?Math.abs(a.x-hEta.x)-Math.abs(b.x-hEta.x):b.x-a.x))[0];
       let eta=''; if(dt){ const m=dt.s.match(DT); const y=m[1].length===2?'20'+m[1]:m[1]; eta=y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'); }
       if(!name&&!pno) return;
-      out.push({pno,name:name.slice(0,60),qty:q?+q.s:1,price:prs.length?+prs[0].s.replace(/,/g,''):0,eta});
+      const src=hSrc?row.filter(i=>isTxt(i)&&Math.abs(i.x-hSrc.x)<60).map(i=>i.s).join(''):'';
+      out.push({pno,name:name.slice(0,60),qty:q?+q.s:1,price:prs.length?+prs[0].s.replace(/,/g,''):0,eta,src});
     });
   }
+  out.forEach(p=>{ p.eta0=p.eta; p.eta=_woSlipEta(p.eta,p.src,pr); });
   return out;
 }
 async function woSlipRead(key){
@@ -3306,9 +3326,9 @@ async function woSlipRead(key){
   const ov=document.createElement('div'); ov.className='cf-ov'; ov.style.zIndex=9600;
   const draw=()=>{ const n=sel.filter(Boolean).length;
     ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:760px;width:100%"><div class="est-head"><b>📋 部品を書き出す（${esc((f&&f.name)||'部品伝票')}）</b><button type="button" class="btn sl-x">閉じる</button></div>
-      <div class="sg-note" style="margin:8px 0">レ点を付けた部品を、部品の表に入れます（状況は「発注済」・届く日があれば入荷予定に入れます）。読み間違いは、入れたあとで直せます。</div>
+      <div class="sg-note" style="margin:8px 0">レ点を付けた部品を、部品の表に入れます（状況は「発注済」・届く日は入荷予定に入れます）。届く日は、伝票の日付を帳票出力時間・出荷元から、うちに届く日に直しています。読み間違いは、入れたあとで直せます。</div>
       <div class="wo-scroll"><table class="wo-tbl wo-sltbl"><tr><th></th><th>品番</th><th>部品名</th><th>数</th><th style="text-align:right">単価</th><th>届く日</th></tr>
-      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}</td></tr>`).join('')}</table></div>
+      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}${p.eta!==p.eta0?`<small style="display:block;opacity:.7">伝票 ${p.eta0?esc(_woMD(p.eta0)):'空欄'}${/狭山/.test(p.src||'')?'・狭山':''}</small>`:''}</td></tr>`).join('')}</table></div>
       <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sl-go"${n?'':' disabled'}>レ点を付けた部品を入れる（${n}点）</button></div></div>`;
     ov.querySelector('.sl-x').onclick=()=>ov.remove();
     ov.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{ sel[+c.dataset.i]=c.checked; draw(); });
@@ -5202,7 +5222,7 @@ function _woRenderDetail(box){
   <div class="wo-scroll"><table class="wo-tbl wo-ptbl">
     ${_woPartsWait(j)?'<tr><td colspan="6" class="wo-pwait">⚠ 取替の作業があります。部品はまだ入っていません（未発注）。部品伝票の PDF から「📋 部品を書き出す」で入れてください</td></tr>':''}
     <tr><th style="min-width:140px">部品名</th><th style="width:60px">数</th><th style="min-width:96px">状況</th><th style="min-width:130px">入荷予定</th><th style="min-width:120px">レ点 <span id="wo-bill-n">${_woBillSum(j)}</span></th><th></th></tr>
-    ${(j.parts||[]).map((p,pi)=>`<tr class="wo-tr${p.status==='入荷済'?' p-in':''}${p.billed?' p-bill':''}"><td><input value="${esc(p.name)}" oninput="woPart('${p.id}','name',this.value)">${p.pno||p.price?`<small class="wo-pno">${p.pno?'品番 '+esc(p.pno):''}${p.price?`${p.pno?'・':''}¥${(+p.price).toLocaleString()}${(+p.qty||1)>1?' ×'+(+p.qty):''}`:''}</small>`:''}</td>
+    ${(j.parts||[]).map((p,pi)=>`<tr class="wo-tr${p.status==='入荷済'?' p-in':''}${p.billed?' p-bill':''}"><td><input value="${esc(p.name)}" oninput="woPart('${p.id}','name',this.value)">${p.pno||p.price?`<small class="wo-pno">${p.pno?`品番 <b class="pn">${esc(p.pno)}</b>`:''}${p.price?`${p.pno?'・':''}<b class="pr">¥${(+p.price).toLocaleString()}</b>${(+p.qty||1)>1?' ×'+(+p.qty):''}`:''}</small>`:''}</td>
       <td><input inputmode="numeric" value="${esc(p.qty)}" oninput="woPart('${p.id}','qty',this.value)"></td>
       <td><select class="pst" data-st="${esc(p.status||'未発注')}" onchange="this.dataset.st=this.value;woPart('${p.id}','status',this.value)">${WO_PART_ST.map(s=>`<option${p.status===s?' selected':''}>${s}</option>`).join('')}</select></td>
       <td>${p.small?`<div class="wo-eta2"><input type="date" value="${esc(p.eta||'')}" onchange="woPart('${p.id}','eta',this.value)" title="早いとき"><span>〜</span><input type="date" value="${esc(p.eta2||'')}" onchange="woPart('${p.id}','eta2',this.value)" title="遅いとき"></div>`:`<input type="date" value="${esc(p.eta||'')}" onchange="woPart('${p.id}','eta',this.value)">`}</td>
