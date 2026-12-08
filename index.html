@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="421182d29c">
+<meta name="ark-ver" content="a7d63b1759">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -562,6 +562,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pc-grid .pc-it:not(.on) .pc-ck{background:rgba(0,0,0,.5);border:2px solid #fff;}
 .pc-grid .pc-cap{font-size:12px;padding:3px 6px;}
 @media(max-width:899px){ .ph-btns .ph-pc{display:none;} }
+.wo-ph .mv{position:absolute;left:4px;bottom:36px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(37,99,235,.9);color:#fff;font-size:15px;font-weight:900;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}
 .wo-ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(200,30,30,.85);color:#fff;font-size:16px;font-weight:700;cursor:pointer;z-index:2;touch-action:manipulation;}
 .wo-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;}
 .wo-acts .btn{justify-content:center;min-height:46px;}
@@ -603,6 +604,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 
 .wo-tag.ext{background:#4ea1ff;color:#111;}
 .wo-tag.coat{background:#cbd5e1;color:#111;}
+.wo-tag.est{color:#111;}
+.selbtn.wo-estb.on{background:var(--ec);border-color:var(--ec);color:#111;font-weight:800;}
 .wo-tag.phsent{background:#0e7490;color:#fff;}
 /* 12/8：部品のレ点（入荷・請求）と、伝票から書き出し */
 .wo-ptbl td.pchk{white-space:nowrap}.wo-ck{display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-weight:800;font-size:14px;cursor:pointer}
@@ -1901,7 +1904,7 @@ function _woPhList(j){ const c=_woPhCats(j), cnt=_woPhCounts(j); const keys=new 
   return WO_PH_STG.filter(x=>keys.has(x.k)); }
 const WO_PHSEL={jid:null,k:null};
 function _woPhStgName(k){ const x=WO_PH_STG.find(v=>v.k===k); return x?x.n:'作業前'; }
-function _woPhStgOf(j,p){ const k=(p&&p.st)||(((j&&j.phStg)||{})[p&&p.pid])||'pre'; return WO_PH_OLD[k]||k; }
+function _woPhStgOf(j,p){ const k=(((j&&j.phStg)||{})[p&&p.pid])||(p&&p.st)||'pre'; return WO_PH_OLD[k]||k; }
 function _woPhNow(j){
   const c=_woPhCats(j), body=c.includes('鈑金'), mech=c.includes('車検')?'sk':c.includes('整備')?'sb':'';
   if(!j||j.inChecked===false) return 'pre';
@@ -3684,6 +3687,12 @@ function _woPhSentRest(j){ if(!j||!j.phSent||WO_PHOTOS_FOR!==j.id) return -1; co
 function _woPhSentHtml(j){ if(!j||!j.phSent||!j.phSent.at) return '';
   const d=new Date(j.phSent.at), when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, rest=_woPhSentRest(j);
   return `<div class="wo-phsent${rest>0?' more':''}">📁 <b>写真転送完了</b>　${when}（${j.phSent.n||(j.phSent.pids||[]).length}枚）${rest>0?`　<b class="rest">まだ転送していない写真 ${rest}枚</b>`:''}</div>`; }
+// 12/8：見積り伝票（未作成・途中・作成済み）。まだ何も選んでいない車は「未作成」
+const WO_EST_ST=[{k:'',n:'未作成',ic:'📝',c:'#fb7185'},{k:'mid',n:'途中',ic:'✏️',c:'#f59e0b'},{k:'done',n:'作成済み',ic:'✅',c:'#22c55e'}];
+function _woEstSt(j){ return WO_EST_ST.find(x=>x.k===((j&&j.estSlip)||''))||WO_EST_ST[0]; }
+function _woEstTag(j){ if(!j||j.archived) return ''; const s=_woEstSt(j); return `<span class="wo-tag est" style="background:${s.c}">${s.ic} 見積 ${s.n}</span>`; }
+function _woEstSlipHtml(j){ const c=_woEstSt(j); return `<div class="check-group">${WO_EST_ST.map(s=>`<button type="button" class="selbtn wo-estb${c.k===s.k?' on':''}" style="--ec:${s.c}" onclick="woEstSlip('${s.k}')">${s.ic} ${s.n}</button>`).join('')}</div>`; }
+function woEstSlip(k){ const j=_woCurJob(); if(!j) return; j.estSlip=k; woTouch(j,true); woRenderDetail(); woRenderList(); }
 function _woPhSentTag(j){ return j&&j.phSent&&j.phSent.at&&!j.archived?'<span class="wo-tag phsent">📁 写真転送完了</span>':''; }
 // ── 写真をチームで共有（Firestore の photos。1枚＝1件。開いている作業指示の写真だけ読む）──
 const WOPH={unsub:null,jid:null};
@@ -5043,7 +5052,7 @@ function _woRenderList(){
     else if(WO_SORT==='std'&&WO_FILTER!=='archived'){ const g=_woGrpName(j); if(g!==lastGrp){ lastGrp=g; head=`<div class="wo-grp">${esc(g)}</div>`; } }
     else if(WO_SORT==='sheet'&&WO_FILTER!=='archived'){ const ps=_woSheetPos(j); const g=ps?(ps.tab||'入出庫管理表'):'入出庫管理表にない車'; if(g!==lastGrp){ lastGrp=g; head=`<div class="wo-grp">${esc(g)}</div>`; } }
     return head+`<div class="wo-card${j.id===WO_CUR?' cur':''}" data-id="${j.id}" style="--sc:${j.archived?'var(--border)':woColor(j)}" onclick="woOpen('${j.id}')">${canDrag?`<button type="button" class="wo-drag" title="ドラッグで並べ替え" aria-label="並べ替え" onclick="event.stopPropagation()">⠿</button>`:''}
-      <div class="pl ${_woPlSize(j.car||j.plate||'（未入力）')}">${esc(j.car||j.plate||'（未入力）')}${_woSheetName(j)?`<span class="wo-nm">${esc(_woSheetName(j))}</span>`:''}${j.sameDay&&!j.archived&&j.inDate===_woToday()?'<span class="wo-tag sameday">当日入庫</span>':''}${_woKensaOn(j)?'<span class="wo-tag kensa">🏛 検査中</span>':''}${!j.archived&&_woDupOf(j)?'<span class="wo-tag dup">重複？</span>':''}${woIsBefore(j)?`<span class="wo-tag inwait">入庫前${j.inDate?' '+_woMD(j.inDate):''}</span>`:j.inChecked===false&&!j.archived&&!j.partsOnly?'<span class="wo-tag inwait">入庫待ち</span>':''}${_woPartsTag(j)}${_woPhSentTag(j)}${WO_FILTER==='pre'?_woStTags(j):''}${(j.outsrc||[]).map(x=>`<span class="wo-tag" style="background:${_woOutColor(x)};color:#111">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join('')}${j.glassVendor||_woHasGlass(j)?'<span class="wo-tag ext">ガラス</span>':''}${j.coating?'<span class="wo-tag coat">コーティング</span>':''}${due?`<span class="wo-tag ${due}">${due==='late'?'納期遅れ':'本日納車'}</span>`:''}</div>
+      <div class="pl ${_woPlSize(j.car||j.plate||'（未入力）')}">${esc(j.car||j.plate||'（未入力）')}${_woSheetName(j)?`<span class="wo-nm">${esc(_woSheetName(j))}</span>`:''}${j.sameDay&&!j.archived&&j.inDate===_woToday()?'<span class="wo-tag sameday">当日入庫</span>':''}${_woKensaOn(j)?'<span class="wo-tag kensa">🏛 検査中</span>':''}${!j.archived&&_woDupOf(j)?'<span class="wo-tag dup">重複？</span>':''}${woIsBefore(j)?`<span class="wo-tag inwait">入庫前${j.inDate?' '+_woMD(j.inDate):''}</span>`:j.inChecked===false&&!j.archived&&!j.partsOnly?'<span class="wo-tag inwait">入庫待ち</span>':''}${_woPartsTag(j)}${_woEstTag(j)}${_woPhSentTag(j)}${WO_FILTER==='pre'?_woStTags(j):''}${(j.outsrc||[]).map(x=>`<span class="wo-tag" style="background:${_woOutColor(x)};color:#111">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join('')}${j.glassVendor||_woHasGlass(j)?'<span class="wo-tag ext">ガラス</span>':''}${j.coating?'<span class="wo-tag coat">コーティング</span>':''}${due?`<span class="wo-tag ${due}">${due==='late'?'納期遅れ':'本日納車'}</span>`:''}</div>
       <div class="rt"><span class="wo-due${j.dueDate?'':' none'}">${j.dueDate?'納車 '+_woMD(j.dueDate):'納車日未定'}</span>${j.outDate?`<br><small class="wo-outd">出庫予定日 ${_woMD(j.outDate)}</small>`:''}</div>
       <div class="sub">${j.car&&j.plate?`<span class="wo-plate">${esc(j.plate)}</span>`:''}${j.color?`${j.car&&j.plate?' ／ ':''}カラー ${esc(j.color)}`:''}${!(j.car&&j.plate)&&!j.color?'—':''}</div>
       <div class="rt"><span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)}${!j.archived&&woColor(j)===WO_SHAKEN_COLOR?';color:#fff':''}">${esc(woLabel(j))}${n&&n.who?' · '+esc(n.who):''}</span></div>
@@ -5172,6 +5181,7 @@ function _woRenderDetail(box){
     <div class="field span2"><label>置き場所</label><div style="display:flex;gap:6px;align-items:stretch"><select style="flex:1;min-width:0" onchange="woSet('slot',this.value)"${j.partsOnly||j.outWork?' disabled':''}>${j.partsOnly?'<option>車両なし</option>':j.outWork?'<option>外注先へ</option>':slotOpts}</select><button type="button" class="selbtn wo-p1btn${j.partsOnly?' on':''}" style="white-space:nowrap" onclick="woPartsOnly()">📦 部品単品</button><button type="button" class="selbtn wo-p1btn${j.outWork?' on':''}" style="white-space:nowrap" onclick="woOutWork()">🏭 外注作業</button></div>${j.outWork?`<input style="margin-top:6px" value="${v('outWorkTo')}" placeholder="外注先・内容（例：〇〇ボデー　フレーム修正）" oninput="woSet('outWorkTo',this.value)" onblur="woRenderList()">`:''}</div>
   </div>
   <div class="wo-two"><div class="wo-two-l"><div class="wo-sec" data-sec="pay" style="margin-top:4px"><span class="bar"></span>区分・お支払い・保険</div><div class="fgrid">
+    <div class="field span2"><label>見積り伝票</label>${_woEstSlipHtml(j)}</div>   <!-- 12/8 -->
     <div class="field span2"><label>配置図の表示（区分・段階）</label>${ydStateButtons(j,'wod')}</div>
     ${ydCats(j).includes('整備')?`<div class="field span2"><label>整備内容（複数選べます）</label>${woSeibiHtml(j)}</div>`:''}
     ${ydCats(j).includes('車検')?`<div class="field span2"><label>点検・車検の内容（複数選べます）</label>${woShakenHtml(j)}</div>`:''}
@@ -5360,9 +5370,24 @@ function _woPhDrag(ev,i){
     ev.dataTransfer.setData('text/uri-list',url);
   }catch(e){ console.warn('写真のドラッグ',e); }
 }
+// 12/8：写真をほかの工程へ移す（鈑金中に塗装の写真が入ったときなど）。選んでいる写真の1枚で押すと、選んだ写真をまとめて移す
+function woPhMove(i){
+  const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p) return;
+  const sel=WOPS.jid===j.id&&p.pid&&WOPS.sel.has(p.pid)?WO_PHOTOS.filter(x=>WOPS.sel.has(x.pid)):[p];
+  const cur=sel.length===1?_woPhStgOf(j,p):'', L=_woPhList(j);
+  const ov=document.createElement('div'); ov.className='cf-ov'; ov.style.zIndex=9600;
+  ov.innerHTML=`<div class="cf-box" style="max-width:360px"><div style="font-weight:800;margin-bottom:10px">写真${sel.length>1?sel.length+'枚':''}をどこへ移しますか？</div>
+    <div style="display:grid;gap:8px">${L.map(x=>`<button type="button" class="btn ph-mv" data-k="${x.k}" style="justify-content:flex-start;border-left:8px solid ${x.c}"${x.k===cur?' disabled':''}>${esc(x.n)}${x.k===cur?'（今ここ）':''}</button>`).join('')}</div>
+    <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn ph-mv-x">やめる</button></div></div>`;
+  ov.querySelector('.ph-mv-x').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  ov.querySelectorAll('.ph-mv').forEach(b=>b.onclick=()=>{ const k=b.dataset.k, jj=_woCurJob(); ov.remove(); if(jj!==j) return;
+    j.phStg=j.phStg||{}; sel.forEach(x=>{ x.st=k; if(x.pid) j.phStg[x.pid]=k; });
+    woTouch(j,true); woPhotosPut(j.id,WO_PHOTOS); woRenderPhotos(); toast(`写真${sel.length}枚を「${_woPhStgName(k)}」へ移しました`); });
+  document.body.appendChild(ov);
+}
 function woRenderPhotos(){
   const g=document.getElementById('wo-ph'); if(!g) return;
-  const _j=_woCurJob(); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><input value="${esc(p.tag||'')}" placeholder="${i+1}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
+  const _j=_woCurJob(); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><input value="${esc(p.tag||'')}" placeholder="${i+1}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
   g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=WO_PHOTOS.map((p,i)=>[p,i]).filter(([p])=>_woPhStgOf(_j,p)===x.k); return L.length?`<div class="wo-ph-gh" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
   { const sb=document.getElementById('wo-ph-sent'); if(sb) sb.innerHTML=_woPhSentHtml(_j); }
