@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="1d3ad6a10d">
+<meta name="ark-ver" content="ddabcf714b">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -610,6 +610,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ptbl tr.p-in td:first-child input{border-color:#34d399}.wo-ptbl tr.p-bill .wo-ck.bill{color:#f59e0b}
 .wo-pno{display:block;font-size:11px;color:var(--muted);margin-top:2px;word-break:break-all}
 .wo-bill{font-size:12px;color:#f59e0b}.wo-bill.ok{color:#34d399}
+.wo-pwait{padding:8px 10px!important;color:#ff6b6b;font-weight:700;font-size:13px;border:1px dashed #ff5c5c!important;border-radius:8px}
 .wo-slip-x{padding:4px 10px;font-size:13px;white-space:nowrap}
 .wo-sltbl td,.wo-sltbl th{padding:6px 8px;font-size:14px}.wo-sltbl input{width:20px;height:20px}.wo-sltbl tr.sl-have td{color:var(--muted)}
 .wo-tasks .tp-ed{margin-left:6px;padding:2px 6px;border:1px solid var(--border,#3a3f46);border-radius:8px;background:transparent;font-size:14px;line-height:1.3;cursor:pointer;vertical-align:middle}   /* 12/8：部位の名前を変える */   /* 12/8：写真転送完了 */
@@ -2147,7 +2148,10 @@ function woState(j){
 function woPartsWait(j){ return (j.parts||[]).some(p=>p.status==='未発注'||p.status==='発注済'); }
 // 12/4：一覧の札の部品の印は、部品の状況に合わせる（未発注があれば「部品 未発注」→ 全部発注したら「部品 発注済」→ 全部入ったら「部品 入荷済」）。不要の部品は数えない
 // 12/8：右の「部品」の状況（未発注・発注済・入荷済）と同じ分け方・同じ色で、左の一覧にも出す（前は いちばん遅れている1つだけ・発注済の色が違っていた）
-function _woPartsTag(j){ const L=(j.parts||[]).filter(p=>p.status!=='不要'); if(!L.length||j.archived) return '';
+// 12/8：取替の作業があるのに、部品をまだ1つも入れていない（伝票から書き出していない）ときは「未発注」
+function _woPartsWait(j){ return !!j&&!j.archived&&(j.tasks||[]).some(t=>_woTypes(t).includes('取替'))&&!(j.parts||[]).some(p=>p.status!=='不要'&&!p.small&&p.name!==WO_SMALL); }
+function _woPartsTag(j){ if(_woPartsWait(j)) return '<span class="wo-tag parts">部品 未発注</span>';
+  const L=(j.parts||[]).filter(p=>p.status!=='不要'); if(!L.length||j.archived) return '';
   const n=s=>L.filter(p=>(WO_PART_ST.includes(p.status)?p.status:'未発注')===s).length, a=n('未発注'), o=n('発注済'), i=n('入荷済'), many=[a,o,i].filter(Boolean).length>1;
   const d=L.filter(p=>p.status==='発注済'&&p.eta).map(p=>p.eta2&&p.eta2>p.eta?p.eta2:p.eta).sort().pop();
   const c=k=>many||L.length>1?' '+k+'点':'';
@@ -2308,7 +2312,7 @@ function _woEvents(prev,cur){
     else if(a.done&&!b.done) ev.push({ic:'↩️',c:'#9aa0a6',quiet:true,t:`${s.n} の完了を取消：${L}`,d:''});
   }
   if(justDone.length) ev.push({ic:'🏁',c:'#e4ff1a',t:`全工程完了：${L}`,d:`${justDone.join('・')} 完了 ／ 納車準備OK`});
-  if(cur.partsInAt&&prev.partsInAt!==cur.partsInAt){ const names=(cur.parts||[]).filter(p=>p.status==='入荷済').map(p=>p.name).filter(Boolean); ev.push({ic:'📦',c:'#188038',t:`部品入荷：${L}`,d:names.join('・')}); }
+  if(cur.partsInAt&&prev.partsInAt!==cur.partsInAt) ev.push({ic:'📦',c:'#188038',t:`${_evPlateNum(cur.plate)||L}の部品入荷`,d:''});   // 12/8：ナンバーだけ（部品名は並べない）
   // 11/14：入庫済にしたとき（音つき・ARK通知の音は「入庫済」＝追加音4）。未入庫に戻したときは音なしの記録だけ
   if(prev.inChecked===false&&cur.inChecked!==false) ev.push({ic:'📥',c:'#16a34a',snd:'in',t:`入庫済：${L}`,d:[cur.loanerUse===true&&cur.loanerCar?`代車 ${_evCarName(cur.loanerCar)}`:'',cur.dueDate?`納期 ${_evMd(cur.dueDate)}`:''].filter(Boolean).join(' ／ ')});
   if(prev.inChecked!==false&&cur.inChecked===false) ev.push({ic:'↩️',c:'#9aa0a6',quiet:true,t:`未入庫に戻す：${L}`,d:''});
@@ -3170,7 +3174,7 @@ function woTask(i,f,v){ const j=_woCurJob(); if(!j||!j.tasks[i]) return; const t
 function woTaskType(i,k){ const j=_woCurJob(); if(!j||!j.tasks[i]) return; const t=j.tasks[i]; const ts=_woTypes(t);
   t.types=ts.includes(k)?ts.filter(x=>x!==k):WO_TASK_TYPES.filter(x=>x===k||ts.includes(x)); delete t.type;
   _woAutoPart(j,t); woTouch(j,true); woRenderDetail(); woRenderList(); }
-// 取替を選んだら部品リストに追加
+// 取替を選んだときの部品の表（12/8 から部位の名前の行は作らない。小物パーツの行だけ）
 function _woTypes(t){ return Array.isArray(t.types)?t.types:(t.type?[t.type]:[]); }
 // 複数の作業区分の色（2つ以上は斜めに塗り分け）
 function _woTypeBg(ts){ const c=ts.map(k=>WO_TYPE_COLOR[k]||'#c9d1d9'); if(!c.length) return ''; if(c.length===1) return c[0]; const st=100/c.length; return `linear-gradient(135deg,${c.map((x,i)=>`${x} ${i*st}%,${x} ${(i+1)*st}%`).join(',')})`; }
@@ -3178,18 +3182,18 @@ function _woTypeBg(ts){ const c=ts.map(k=>WO_TYPE_COLOR[k]||'#c9d1d9'); if(!c.le
 function _woAutoPart(j,t){
   if(!t.part) return;
   j.parts=j.parts||[];
-  if(_woTypes(t).includes('取替')){ if(!j.parts.some(p=>p.name===t.part)) j.parts.push({id:_woId(),name:t.part,qty:1,status:'未発注',eta:''}); }
-  else _woDropAutoPart(j,t.part);
+  // 12/8：取替を選んでも、部位の名前で部品の行は作らない（部品伝票から書き出した部品と重なるため）。前に作った行は、取替を外したとき今までどおり片付ける
+  if(!_woTypes(t).includes('取替')) _woDropAutoPart(j,t.part);
   _woSmallPart(j);
 }
-// 取替の作業が1つでもあれば、「小物パーツ」（クリップ・モールなど）の入荷欄を1つ足す。取替がなくなったら外す（まだ手を付けていないときだけ）
+// 小物パーツ（クリップ・モールなど）の行：12/8 から作らない。前に作った行は、手を付けていなければ片付ける
 const WO_SMALL='小物パーツ（クリップ・モール等）';
 function _woSmallPart(j){
   j.parts=j.parts||[];
   const need=(j.tasks||[]).some(x=>_woTypes(x).includes('取替'));
   const has=j.parts.find(p=>p.small||p.name===WO_SMALL);
-  if(need&&!has) j.parts.push({id:_woId(),name:WO_SMALL,qty:'',status:'未発注',eta:'',small:true});
-  if(!need&&has&&(!has.status||has.status==='未発注')&&!has.eta) j.parts=j.parts.filter(p=>p!==has);
+  // 12/8：小物パーツの行は作らない（ユーザー指示）。前に作った行は、まだ手を付けていなければ片付ける
+  if(has&&(!has.status||has.status==='未発注')&&!has.eta) j.parts=j.parts.filter(p=>p!==has);
   const sm=j.parts.filter(p=>p.small||p.name===WO_SMALL); if(sm.length) j.parts=j.parts.filter(p=>!sm.includes(p)).concat(sm);   // 小物パーツはいつも一番下
 }
 function _woDropAutoPart(j,name){
@@ -5196,6 +5200,7 @@ function _woRenderDetail(box){
   </div>
   <div class="wo-sec" data-sec="parts"><span class="bar"></span>部品</div>
   <div class="wo-scroll"><table class="wo-tbl wo-ptbl">
+    ${_woPartsWait(j)?'<tr><td colspan="6" class="wo-pwait">⚠ 取替の作業があります。部品はまだ入っていません（未発注）。部品伝票の PDF から「📋 部品を書き出す」で入れてください</td></tr>':''}
     <tr><th style="min-width:140px">部品名</th><th style="width:60px">数</th><th style="min-width:96px">状況</th><th style="min-width:130px">入荷予定</th><th style="min-width:120px">レ点 <span id="wo-bill-n">${_woBillSum(j)}</span></th><th></th></tr>
     ${(j.parts||[]).map((p,pi)=>`<tr class="wo-tr${p.status==='入荷済'?' p-in':''}${p.billed?' p-bill':''}"><td><input value="${esc(p.name)}" oninput="woPart('${p.id}','name',this.value)">${p.pno||p.price?`<small class="wo-pno">${p.pno?'品番 '+esc(p.pno):''}${p.price?`${p.pno?'・':''}¥${(+p.price).toLocaleString()}${(+p.qty||1)>1?' ×'+(+p.qty):''}`:''}</small>`:''}</td>
       <td><input inputmode="numeric" value="${esc(p.qty)}" oninput="woPart('${p.id}','qty',this.value)"></td>

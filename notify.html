@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="d69d4e8cba">
+<meta name="ark-ver" content="cc4515de7f">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -289,18 +289,8 @@ function diffJob(prev, cur, id=''){
   if(justDone.length) ev.push({...base, ic:'🏁', c:DONE_C, t:`全工程完了：${L}`, d:`${justDone.join('・')} 完了 ／ 納車準備OK`});
   // 部品入荷ボタン（作業ボード）：音付きで全員に知らせる。押した端末でも1回鳴らす
   const pIn = cur.partsInAt && prev.partsInAt !== cur.partsInAt;
-  if(pIn){ const names=(cur.parts||[]).filter(p=>p.status==='入荷済').map(p=>p.name).filter(Boolean);
-    ev.push({...base, mine:false, ic:'📦', c:'#188038', t:`部品入荷：${L}`, d:names.length?names.join('・'):'', ts:Date.parse(cur.partsInAt)||base.ts}); }
-  // 部品の状況の変更（発注済・入荷済など）は音なし
-  const pa = {}; (prev.parts||[]).forEach(p=>pa[p.id||p.name]=p);
-  for(const p of (cur.parts||[])){
-    const o = pa[p.id||p.name];
-    if(o && o.status!==p.status && !pIn && p.status==='入荷済'){   // 11/2：発注済などは知らせない（ほかのお知らせが埋もれるため）。入荷済だけ
-      const ic = p.status==='入荷済'?'📦':p.status==='発注済'?'🛒':'📋';
-      ev.push({...base, ic, c:p.status==='入荷済'?'#188038':'#f29900', quiet:true, t:`部品 ${p.status}：${p.name}`,
-        d:`${L}${p.eta&&p.status==='発注済'?` ／ 入荷予定 ${md(p.eta)}`:''}`});
-    }
-  }
+  if(pIn) ev.push({...base, mine:false, ic:'📦', c:'#188038', t:`${plateNum(cur.plate)||L}の部品入荷`, d:'', ts:Date.parse(cur.partsInAt)||base.ts});   // 12/8：ナンバーだけ
+  // 12/8：部品1つずつの入荷（レ点・状況の変更）は知らせない。部品入荷ボタンと声で頼んだときだけ（上の pIn）
   if(!prev.archived && cur.archived) ev.push({...base, ic:'🚗', c:DONE_C, t:`納車済：${L}`, d:''});
   if(prev.archived && !cur.archived) ev.push({...base, ic:'↩️', c:'#9aa0a6', quiet:true, t:`納車済を取消：${L}`, d:''});
   if(prev.dueDate !== cur.dueDate && cur.dueDate)
@@ -319,7 +309,7 @@ function todayFromJob(j){
       ev.push({src:'wb', ic:'✅', c:s.c, t:`${s.n} 完了：${L}`, d:st.who?`担当 ${st.who}`:'', ts:Date.parse(st.at), key:{num:plateNum(j.plate),car:j.car||''}, by:''});
   }
   if(j.partsInAt && ymd(new Date(j.partsInAt))===t)
-    ev.push({src:'wb', ic:'📦', c:'#188038', t:`部品入荷：${L}`, d:(j.parts||[]).filter(p=>p.status==='入荷済').map(p=>p.name).filter(Boolean).join('・'), ts:Date.parse(j.partsInAt), key:{num:plateNum(j.plate),car:j.car||''}, by:''});
+    ev.push({src:'wb', ic:'📦', c:'#188038', t:`${plateNum(j.plate)||L}の部品入荷`, d:'', ts:Date.parse(j.partsInAt), key:{num:plateNum(j.plate),car:j.car||''}, by:''});
   if(j.createdAt && ymd(new Date(j.createdAt))===t)
     ev.push({src:'wb', ic:'🆕', c:'#0b57d0', t:`作業指示を登録：${L}`, d:'', ts:Date.parse(j.createdAt), key:{num:plateNum(j.plate),car:j.car||''}, by:''});
   return ev;
