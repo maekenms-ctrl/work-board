@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="37d1b793ae">
+<meta name="ark-ver" content="82ae5d7965">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -4224,9 +4224,12 @@ function woInsHtml(j){
       ${_woPk('dk:'+k,dk?lab(dk)+(sub(dk)?`<small class="wo-pk-sub">${sub(dk)}</small>`:''):'担当窓口を選ぶ',`<div class="check-group">${dks.map((y,i)=>`<button type="button" class="selbtn${i===di?' on':''}" onclick="_woPkDone('dk:'+${ka});woInsDk(${ka},${i})">${lab(y)}${sub(y)?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${sub(y)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('dk:'+${ka});woInsDkForm(${ka},-1)">＋ 新しい窓口</button></div>`)}
       ${dk?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}　窓口 <b>${lab(dk)}</b>${sub(dk)?'　'+sub(dk):''}</div>
         <div class="wo-ins-ct">${dk.tel?`<a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
-        <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}`; })():''}
+        <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}
+      <label style="margin-top:10px">📋 事案番号</label><input value="${esc(x.caseNo||'')}" placeholder="例：1234567890-101" oninput="woInsNo(${ka},this.value)">`; })():''}
     </div>`; }).join('');
 }
+// 12/9：事案番号（保険の種類ごと。j.ins[k].caseNo）
+function woInsNo(k,v){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); v=String(v||'').trim().slice(0,40); if(v) x.caseNo=v; else delete x.caseNo; woTouch(j); }
 // 12/4：保険会社の担当窓口（入庫連絡など・AJとは別）。AJと同じく保険会社ごとに覚える（YARD.ins[].dk）。車には写しを持つ（ins[区分].desk）
 function woInsDk(k,i){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k), c=_insCo(x.co), y=c&&(c.dk||[])[i]; if(!y) return;
   const same=x.desk&&(x.desk.dept||'')===(y.dept||'')&&(x.desk.n||'')===(y.n||''); if(same) delete x.desk; else x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''};
@@ -4397,9 +4400,9 @@ async function _woInsFill(k,id,r,S,ttl){
   const f2=await _insForm(`${ttl}（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
     {l:'保険会社',v:co0,p:'例：東京海上日動',o:[...new Set([co0,..._insDir().map(c=>c.n)].filter(Boolean))]},{l:'アジャスター（AJ）の名前',v:r.aj,p:'例：山田',o:ajO},{l:'部署名',v:r.dept,p:'例：神戸損害サービス第一課',o:dpO},
     {l:'AJのTEL',v:r.tel,t:'tel',m:'tel'},{l:'AJのFAX',v:r.fax,t:'tel',m:'tel'},
-    {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
+    {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'},{l:'📋 事案番号',v:r.caseNo||(((JOBS.find(o=>o.id===id)||{}).ins||{})[k]||{}).caseNo||''}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
   if(!f2) return;
-  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
+  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax,cno]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
   const j=JOBS.find(x=>x.id===id); if(!j) return;
   let c=_insCo(cn.slice(0,40)); if(!c){ c={n:cn.slice(0,40),aj:[]}; _insDir().push(c); }
   c.aj=Array.isArray(c.aj)?c.aj:[];
@@ -4411,6 +4414,7 @@ async function _woInsFill(k,id,r,S,ttl){
   if(ddept||dn){ c.dk=Array.isArray(c.dk)?c.dk:[]; const d0=c.dk.find(y=>(y.dept||'')===ddept&&(y.n||'')===dn);
     if(d0) Object.assign(d0,{tel:dtel||d0.tel||'',fax:dfax||d0.fax||''}); else c.dk.push({n:dn,dept:ddept,tel:dtel,fax:dfax,mail:''});
     const y=c.dk.find(z=>(z.dept||'')===ddept&&(z.n||'')===dn); x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; _insDkDeptAdd(c,ddept); }
+  if(cno&&cno.trim()) x.caseNo=cno.trim().slice(0,40);   // 12/9：事案番号（空なら今のまま）
   _insSave(); woTouch(j,true); if(_woCurJob()===j) woRenderDetail();
   toast(`${k}：${c.n}${n?'　AJ '+n:''}${ddept||dn?'　窓口 '+(ddept||dn):''} を入れました`,4000);
 }
@@ -4428,7 +4432,7 @@ async function woInsCard(k,input){
     const a=r.aj||{}, d=r.desk||{};
     let co=r.co||''; const hit=_insDir().find(c=>c.n&&co&&(co.includes(c.n)||(S&&S.faxInsName&&S.faxInsName(c.n)&&S.faxInsName(c.n)===S.faxInsName(co))));
     if(hit) co=hit.n; else if(S&&S.faxInsName&&S.faxInsName(co)) co=S.faxInsName(co);
-    const R={co,aj:a.n||'',dept:a.dept||'',tel:a.tel||'',fax:a.fax||'',desk:{dept:d.dept||'',n:d.n||'',tel:d.tel||'',fax:d.fax||''}};
+    const R={co,caseNo:r.caseNo||'',aj:a.n||'',dept:a.dept||'',tel:a.tel||'',fax:a.fax||'',desk:{dept:d.dept||'',n:d.n||'',tel:d.tel||'',fax:d.fax||''}};
     if(!(R.co||R.aj||R.tel||R.desk.dept)){ toast('AI はお問い合わせ先を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); return; }
     _woInsFill(k,id,R,S||{faxInsName:()=>''},'ご連絡カードから AI で読みました');
   }});
