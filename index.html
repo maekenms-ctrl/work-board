@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="c8cda1ecec">
+<meta name="ark-ver" content="37d1b793ae">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3379,7 +3379,8 @@ async function _woSlipPages(blob,isImg){
 }
 function _woRotCanvas(src,rot){ if(!rot) return src; const c=document.createElement('canvas'), q=rot%180!==0; c.width=q?src.height:src.width; c.height=q?src.width:src.height;
   const x=c.getContext('2d'); x.translate(c.width/2,c.height/2); x.rotate(rot*Math.PI/180); x.drawImage(src,-src.width/2,-src.height/2); return c; }
-async function _woSlipAI(j,f,blob){
+async function _woSlipAI(j,f,blob,opt){
+  opt=opt||{}; const T=opt.act==='ins'?{h:'📄 ご連絡カードを AI で読む',box:'お問い合わせ先を囲む',lead:'① <b>「お問い合わせ先を囲む」</b>で、保険会社の担当者・部署・TEL・FAX の所だけを四角く囲みます。お客さまのお名前・登録番号の所は囲みません。'}:{h:'📋 AI で伝票を読む',box:'部品の所を囲む',lead:'① <b>「部品の所を囲む」</b>で、部品の一覧（品番・品名・数・単価・納期）の所だけを四角く囲みます。お客様のお名前の所は囲みません。'};
   _busy('伝票を開いています…'); let pages=[];
   try{ pages=await _woSlipPages(blob,_woFileIsImg(f&&f.name)); }catch(e){ _busy(null); toast('開けませんでした：'+(e&&e.message||e),7000); return; }
   _busy(null); if(!pages.length){ toast('伝票を開けませんでした',5000); return; }
@@ -3398,13 +3399,13 @@ async function _woSlipAI(j,f,blob){
   const norm=(a,b)=>({x:Math.max(0,Math.min(a.x,b.x)),y:Math.max(0,Math.min(a.y,b.y)),w:Math.min(1,Math.abs(a.x-b.x)),h:Math.min(1,Math.abs(a.y-b.y))});
   const pos=e=>{ const r=cv.getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}; };
   const draw=()=>{
-    ov.innerHTML=`<div class="cf-box sh-lbox wo-slai" style="max-width:980px;width:100%"><div class="est-head"><b>📋 AI で伝票を読む（${esc((f&&f.name)||'部品伝票')}）</b><button type="button" class="btn sa-x">やめる</button></div>
-      <div class="sg-note" style="margin:6px 0">① <b>「部品の所を囲む」</b>で、部品の一覧（品番・品名・数・単価・納期）の所だけを四角く囲みます。お客様のお名前の所は囲みません。<br>② 囲んだ中にお名前（備考など）があれば、<b>「お名前を黒く塗る」</b>で塗りつぶします。<br>③ 「送る前に確かめる」で、送る画像を見てから AI に送ります。</div>
-      <div class="sa-tools"><button type="button" class="selbtn sa-m${st.mode==='crop'?' on':''}" data-m="crop">▢ 部品の所を囲む</button><button type="button" class="selbtn sa-m${st.mode==='paint'?' on':''}" data-m="paint">■ お名前を黒く塗る</button>
+    ov.innerHTML=`<div class="cf-box sh-lbox wo-slai" style="max-width:980px;width:100%"><div class="est-head"><b>${T.h}（${esc((f&&f.name)||'')}）</b><button type="button" class="btn sa-x">やめる</button></div>
+      <div class="sg-note" style="margin:6px 0">${T.lead}<br>② 囲んだ中にお名前（備考など）があれば、<b>「お名前を黒く塗る」</b>で塗りつぶします。<br>③ 「送る前に確かめる」で、送る画像を見てから AI に送ります。</div>
+      <div class="sa-tools"><button type="button" class="selbtn sa-m${st.mode==='crop'?' on':''}" data-m="crop">▢ ${T.box}</button><button type="button" class="selbtn sa-m${st.mode==='paint'?' on':''}" data-m="paint">■ お名前を黒く塗る</button>
         <button type="button" class="btn sa-undo"${st.black.length?'':' disabled'}>↶ 塗りを1つ戻す</button><button type="button" class="btn sa-rot">⟳ 回す</button>
         ${pages.length>1?`<span class="sa-pg"><button type="button" class="btn sa-pv"${st.pg?'':' disabled'}>◀</button> ${st.pg+1}／${pages.length}ページ <button type="button" class="btn sa-nx"${st.pg<pages.length-1?'':' disabled'}>▶</button></span>`:''}</div>
       <div class="sa-wrap"><canvas class="sa-cv"></canvas></div>
-      <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sa-go"${st.crop?'':' disabled'}>${st.crop?'送る前に確かめる':'まず部品の所を囲んでください'}</button></div></div>`;
+      <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sa-go"${st.crop?'':' disabled'}>${st.crop?'送る前に確かめる':'まず'+T.box.replace('を囲む','を囲んでください')}</button></div></div>`;
     cv=ov.querySelector('.sa-cv'); const wrap=ov.querySelector('.sa-wrap');
     const maxW=Math.max(200,Math.min(940,(wrap.clientWidth||window.innerWidth-60))), maxH=Math.max(240,window.innerHeight*0.58), s=Math.min(maxW/st.img.width,maxH/st.img.height);
     cv.width=Math.round(st.img.width*s); cv.height=Math.round(st.img.height*s); paint();
@@ -3437,10 +3438,11 @@ async function _woSlipAI(j,f,blob){
   const send=async url=>{ const u=_woVtUrl(); if(!u){ toast('声の通訳の設定がありません',6000); return; }
     _busy('AI が伝票を読んでいます…（10〜30秒）'); let r=null;
     const ac=window.AbortController?new AbortController():null, tm=setTimeout(()=>{ try{ ac&&ac.abort(); }catch(e){} },90000);
-    try{ const res=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({act:'slip',mt:'image/jpeg',img:url.replace(/^data:[^,]*,/,'')}),redirect:'follow',cache:'no-store',signal:ac?ac.signal:undefined}); r=await res.json(); }
+    try{ const res=await fetch(u,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({act:opt.act||'slip',mt:'image/jpeg',img:url.replace(/^data:[^,]*,/,'')}),redirect:'follow',cache:'no-store',signal:ac?ac.signal:undefined}); r=await res.json(); }
     catch(e){ console.warn('伝票を AI で読む',e); r={ok:false,say:'AI に届きませんでした。電波を確かめて、もう一度ためしてください'}; }
     finally{ clearTimeout(tm); _busy(null); }
     if(!r||!r.ok){ toast((r&&r.say)||'読めませんでした',7000); return; }
+    if(opt.done){ ov.remove(); opt.done(r); return; }
     const L=(Array.isArray(r.items)?r.items:[]).map(x=>({pno:String(x.pno||''),name:String(x.name||''),qty:+x.qty||1,price:+x.price||0,cost:+x.cost||0,eta:/^\d{4}-\d{2}-\d{2}$/.test(x.eta||'')?x.eta:(/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'')})).filter(x=>x.pno||x.name);
     L.forEach(p=>{ p.eta0=p.eta; });
     if(!L.length){ toast('AI は部品を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); draw(); return; }
@@ -4210,7 +4212,7 @@ function woInsHtml(j){
     const a=x.aj?(ajs.find(y=>y.n===x.aj)||{n:x.aj,dept:x.dept,tel:x.tel,fax:x.fax,mail:x.mail}):null;
     const tel=a&&(a.tel||x.tel), fax=a&&(a.fax||x.fax), mail=a&&(a.mail||x.mail), dept=a&&(a.dept||x.dept);
     return `<div class="field span2 wo-ins"><label>🏢 ${esc(k)}の保険会社<button type="button" class="wo-mini" onclick="woMemoOpen('ins')">✏️ 一覧を直す・消す</button></label>
-      <div class="wo-pkrow">${_woPk('co:'+k,x.co?esc(x.co):'保険会社を選ぶ',`<div class="check-group">${_insDir().map((c,i)=>`<button type="button" class="selbtn${x.co===c.n?' on':''}" onclick="_woPkDone('co:'+${ka});woInsCo(${ka},${i})">${esc(c.n)}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('co:'+${ka});woInsCoNew(${ka})">＋ 新しい保険会社</button></div>`,x.co&&!co?esc(x.co)+'（一覧から外した会社）':'')}<button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()">📠 FAXの写真から読み取る</button><input type="file" accept="image/*" hidden onchange="woInsFax(${ka},this)"></div>
+      <div class="wo-pkrow">${_woPk('co:'+k,x.co?esc(x.co):'保険会社を選ぶ',`<div class="check-group">${_insDir().map((c,i)=>`<button type="button" class="selbtn${x.co===c.n?' on':''}" onclick="_woPkDone('co:'+${ka});woInsCo(${ka},${i})">${esc(c.n)}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('co:'+${ka});woInsCoNew(${ka})">＋ 新しい保険会社</button></div>`,x.co&&!co?esc(x.co)+'（一覧から外した会社）':'')}<button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()">📠 FAXの写真から読み取る</button><input type="file" accept="image/*" hidden onchange="woInsFax(${ka},this)"><button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()" title="保険会社のご連絡カード（PDF・写真）を AI で読む">📄 ご連絡カードを AI で読む</button><input type="file" accept="application/pdf,image/*" hidden onchange="woInsCard(${ka},this)"></div>
       ${x.co?`<label style="margin-top:8px">👤 アジャスター（AJ）　<small style="font-weight:400">${esc(x.co)}</small></label>
       <div class="wo-pkrow">${_woPk('aj:'+k,a?esc(a.n)+(dept?`<small class="wo-pk-sub">${esc(dept)}</small>`:''):'アジャスターを選ぶ',`<div class="check-group">${ajs.map((y,i)=>`<button type="button" class="selbtn${x.aj===y.n?' on':''}" onclick="_woPkDone('aj:'+${ka});woInsAj(${ka},${i})">${esc(y.n)}${y.dept?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${esc(y.dept)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('aj:'+${ka});woInsAjForm(${ka},-1)">＋ 新しいアジャスター</button>${co?`<button type="button" class="selbtn" onclick="woInsCoEdit(${ka})" title="保険会社の名前を直す・一覧から外す">✏️ 保険会社を直す</button>`:''}</div>`)}${a?`<button type="button" class="selbtn wo-ins-met${x.met?' on':''}" onclick="woInsMet(${ka})" title="AJ と打ち合わせが済んだら押す（もう一度押すと消える）">${x.met?'✅ 打ち合わせ済み':'🤝 打ち合わせ済みにする'}</button>`:''}</div>`:''}
       ${a?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}${dept?`　<span class="wo-ins-dp">${esc(dept)}</span>`:''}　AJ <b>${esc(a.n)}</b></div>
@@ -4379,6 +4381,10 @@ async function woInsFax(k,input){
   const id=(_woCurJob()||{}).id; if(!id) return;
   let S,r; try{ S=await _woSR(); r=await S.faxFile(f,WO_OWN_TEL,_insDir()); /* 覚えている保険会社・AJ・部署（手で入れたものも）で読み違いを直す */ }catch(e){ toast('読み取れませんでした：'+(e&&e.message||e),6000); return; }
   if(!r||!(r.co||r.aj||r.tel||r.fax)){ toast('読み取れませんでした。FAX全体がまっすぐ、明るく写るように撮ってください',6000); return; }
+  return _woInsFill(k,id,r,S,'FAXから読み取りました');
+}
+// 読み取った保険会社・AJ・担当窓口を、確かめて直してから入れる（FAX の写真・ご連絡カードの AI と同じ画面）
+async function _woInsFill(k,id,r,S,ttl){
   const ex=_insDir().find(c=>c.n===r.co||(S.faxInsName(c.n)&&S.faxInsName(c.n)===r.co));
   const faxCoSame=n=>n===r.co||S.faxInsName(n)===r.co;   // 保存する会社が FAXの会社と同じか（窓口の部署も覚える）
   const co0=ex?ex.n:r.co;
@@ -4388,7 +4394,7 @@ async function woInsFax(k,input){
   const dpO=[...new Set([r.dept,..._insDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
   // 12/4：担当窓口（AJとは別）もFAXから一緒に読む。候補は窓口として覚えているものだけ
   const dkO=(ex?ex.dk||[]:[]).map(y=>({l:(y.dept||y.n)+(y.dept&&y.n?' '+y.n:''),set:{5:y.dept||'',6:y.n||'',7:y.tel||'',8:y.fax||''}})), dkpO=[...new Set([dk.dept,..._insDkDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
-  const f2=await _insForm(`FAXから読み取りました（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
+  const f2=await _insForm(`${ttl}（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
     {l:'保険会社',v:co0,p:'例：東京海上日動',o:[...new Set([co0,..._insDir().map(c=>c.n)].filter(Boolean))]},{l:'アジャスター（AJ）の名前',v:r.aj,p:'例：山田',o:ajO},{l:'部署名',v:r.dept,p:'例：神戸損害サービス第一課',o:dpO},
     {l:'AJのTEL',v:r.tel,t:'tel',m:'tel'},{l:'AJのFAX',v:r.fax,t:'tel',m:'tel'},
     {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
@@ -4407,6 +4413,25 @@ async function woInsFax(k,input){
     const y=c.dk.find(z=>(z.dept||'')===ddept&&(z.n||'')===dn); x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; _insDkDeptAdd(c,ddept); }
   _insSave(); woTouch(j,true); if(_woCurJob()===j) woRenderDetail();
   toast(`${k}：${c.n}${n?'　AJ '+n:''}${ddept||dn?'　窓口 '+(ddept||dn):''} を入れました`,4000);
+}
+// ── 12/9：保険会社の「ご連絡カード」（PDF・写真）を AI で読む（声の通訳の Apps Script 経由・Claude Sonnet 5.5）──
+//  ・お問い合わせ先の所だけを囲み、お客さまのお名前などは囲まない・黒く塗ってから送る。読んだ結果は FAX と同じ確認の画面で直してから入れる
+async function woInsCard(k,input){
+  const f=input.files&&input.files[0]; input.value=''; if(!f) return;
+  const id=(_woCurJob()||{}).id; if(!id) return;
+  if(!_woVtUrl()){ toast('AI で読むには、声の通訳の設定が要ります（設定タブの「話して操作」）',8000); return; }
+  const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||'');
+  if(!isPdf&&!/^image\//.test(f.type||'')){ toast('PDF か写真を選んでください',5000); return; }
+  _woSlipAI(_woCurJob(),{name:f.name||(isPdf?'ご連絡カード.pdf':'ご連絡カード.jpg')},f,{act:'ins',done:async r=>{
+    const j=JOBS.find(x=>x.id===id); if(!j){ return; } if(_woCurJob()!==j){ toast('ほかの車を開いたので、入れるのをやめました',5000); return; }
+    let S=null; try{ S=await _woSR(); }catch(e){}
+    const a=r.aj||{}, d=r.desk||{};
+    let co=r.co||''; const hit=_insDir().find(c=>c.n&&co&&(co.includes(c.n)||(S&&S.faxInsName&&S.faxInsName(c.n)&&S.faxInsName(c.n)===S.faxInsName(co))));
+    if(hit) co=hit.n; else if(S&&S.faxInsName&&S.faxInsName(co)) co=S.faxInsName(co);
+    const R={co,aj:a.n||'',dept:a.dept||'',tel:a.tel||'',fax:a.fax||'',desk:{dept:d.dept||'',n:d.n||'',tel:d.tel||'',fax:d.fax||''}};
+    if(!(R.co||R.aj||R.tel||R.desk.dept)){ toast('AI はお問い合わせ先を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); return; }
+    _woInsFill(k,id,R,S||{faxInsName:()=>''},'ご連絡カードから AI で読みました');
+  }});
 }
 // 協定は、お支払い区分で保険（車両保険・対物保険）を選んだときだけ
 function _woNeedKyotei(j){ return _woPays(j).some(p=>/保険/.test(p)); }
