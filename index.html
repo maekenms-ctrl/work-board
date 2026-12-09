@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="e0f3cf7a65">
+<meta name="ark-ver" content="b4805cfa74">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3799,11 +3799,16 @@ function _woPhSentHtml(j){ if(!j||!j.phSent||!j.phSent.at) return '';
   const d=new Date(j.phSent.at), when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, rest=_woPhSentRest(j);
   return `<div class="wo-phsent${rest>0?' more':''}">📁 <b>写真転送完了</b>　${when}（${j.phSent.n||(j.phSent.pids||[]).length}枚）${rest>0?`　<b class="rest">まだ転送していない写真 ${rest}枚</b>`:''}</div>`; }
 // 12/8：見積り伝票（未作成・途中・作成済み・AJ投函済み）。まだ何も選んでいない車は「未作成」
-const WO_EST_ST=[{k:'',n:'未作成',ic:'📝',c:'#fb7185'},{k:'mid',n:'途中',ic:'✏️',c:'#f59e0b'},{k:'done',n:'作成済み',ic:'✅',c:'#22c55e'},{k:'aj',n:'AJ投函済み',ic:'💻',c:'#38bdf8'},{k:'none',n:'不要',ic:'🚫',c:'#64748b'}];   // 12/9：不要＝クレーム・作業ミスの対応など、見積りを作らない車
-function _woEstSt(j){ return WO_EST_ST.find(x=>x.k===((j&&j.estSlip)||''))||WO_EST_ST[0]; }
+const WO_EST_ST=[{k:'',n:'未作成',ic:'📝',c:'#fb7185'},{k:'mid',n:'途中',ic:'✏️',c:'#f59e0b'},{k:'done',n:'作成済み',ic:'✅',c:'#22c55e'},{k:'aj',n:'AJ投函済み',ic:'💻',c:'#38bdf8'},{k:'kyotei',n:'協定完了',ic:'🤝',c:'#84cc16'},{k:'none',n:'不要',ic:'🚫',c:'#64748b'}];
+// 12/9：協定は見積り伝票のボタンにまとめた。協定の記録（j.kyotei・協定日）は、印刷・通知パネルのためにボタンに合わせて自動で入れる
+const WO_EST_KY={kyotei:'完了',aj:'提出中',none:'不要'};   // 12/9：不要＝クレーム・作業ミスの対応など、見積りを作らない車
+function _woEstSt(j){ const k=(j&&_woNeedKyotei(j)&&j.kyotei==='完了')?'kyotei':((j&&j.estSlip)||''); return WO_EST_ST.find(x=>x.k===k)||WO_EST_ST[0]; }   // 前に協定を「完了」にした車は「協定完了」と見せる
 function _woEstTag(j){ if(!j||j.archived) return ''; const s=_woEstSt(j); return `<span class="wo-tag est" style="background:${s.c}">${s.ic} 見積 ${s.n}</span>`; }
-function _woEstSlipHtml(j){ const c=_woEstSt(j); return `<div class="check-group">${WO_EST_ST.map(s=>`<button type="button" class="selbtn wo-estb${c.k===s.k?' on':''}" style="--ec:${s.c}" onclick="woEstSlip('${s.k}')">${s.ic} ${s.n}</button>`).join('')}</div>`; }
-function woEstSlip(k){ const j=_woCurJob(); if(!j) return; j.estSlip=k; woTouch(j,true); woRenderDetail(); woRenderList(); }
+function _woEstSlipHtml(j){ const c=_woEstSt(j), ins=_woNeedKyotei(j); return `<div class="check-group">${WO_EST_ST.filter(s=>s.k!=='kyotei'||ins||c.k==='kyotei').map(s=>`<button type="button" class="selbtn wo-estb${c.k===s.k?' on':''}" style="--ec:${s.c}" onclick="woEstSlip('${s.k}')">${s.ic} ${s.n}</button>`).join('')}</div>${c.k==='kyotei'&&j.kyoteiDate?`<div style="margin-top:6px;font-size:13px;color:var(--muted)">協定日：${esc(j.kyoteiDate.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))}</div>`:''}`; }
+function woEstSlip(k){ const j=_woCurJob(); if(!j) return; j.estSlip=k;
+  const ky=WO_EST_KY[k]; if(ky) j.kyotei=ky; else delete j.kyotei;
+  if(j.kyotei==='完了'){ if(!j.kyoteiDate) j.kyoteiDate=_woToday(); } else delete j.kyoteiDate;   // 協定日：「協定完了」を押した日
+  woTouch(j,true); woRenderDetail(); woRenderList(); }
 function _woPhSentTag(j){ return j&&j.phSent&&j.phSent.at&&!j.archived?'<span class="wo-tag phsent">📁 写真転送完了</span>':''; }
 // ── 写真をチームで共有（Firestore の photos。1枚＝1件。開いている作業指示の写真だけ読む）──
 const WOPH={unsub:null,jid:null};
@@ -4452,8 +4457,7 @@ function _woStTags(j){
   if(j.archived) return '';
   const t=[];
   if(j.photoTaken!==false) t.push(j.phSt==='完了'?'<span class="wo-tag stok">作業前写真 完了</span>':'<span class="wo-tag stno">作業前写真 未完</span>');
-  const need=_woNeedKyotei(j)&&j.kyotei!=='不要';
-  if(need) t.push(j.kyotei==='完了'?'<span class="wo-tag stok">協定 完了</span>':j.kyotei==='提出中'?'<span class="wo-tag stmid">協定 提出中</span>':'<span class="wo-tag stno">協定 未完</span>');
+  // 12/9：協定の印は、見積りの印（見積 協定完了 など）にまとめた
   return t.join('');
 }
 function woFilter(f){ WO_FILTER=f; woRenderList(); }
@@ -5337,7 +5341,7 @@ function _woRenderDetail(box){
   </div>
   <div class="wo-inl" style="margin-top:8px">
     <div class="field half"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>
-    ${_woNeedKyotei(j)?`<div class="field half"><label>協定</label><div class="check-group"><button type="button" class="selbtn wo-st-no${!j.kyotei||j.kyotei==='未完'?' on':''}" onclick="woSt('kyotei','未完')">未完</button><button type="button" class="selbtn wo-st-mid${j.kyotei==='提出中'?' on':''}" onclick="woSt('kyotei','提出中')">提出中</button><button type="button" class="selbtn wo-st-ok${j.kyotei==='完了'?' on':''}" onclick="woSt('kyotei','完了')">完了</button><button type="button" class="selbtn${j.kyotei==='不要'?' on':''}" onclick="woSt('kyotei','不要')">不要</button></div>${j.kyotei==='完了'&&j.kyoteiDate?`<div style="margin-top:6px;font-size:13px;color:var(--muted)">協定日：${esc(j.kyoteiDate.replace(/^(\d{4})-0?(\d+)-0?(\d+)$/,'$1/$2/$3'))}</div>`:''}</div>`:''}
+    
     ${woInsHtml(j)}
   </div>
   </div><div class="wo-two-r">
