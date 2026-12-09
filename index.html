@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="ec34326e08">
+<meta name="ark-ver" content="89fa03cbc6">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -539,6 +539,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins .wo-ins-add{border-style:dashed;}
 .wo-ins-card{margin-top:10px;border:2px solid var(--accent);border-radius:10px;padding:10px 12px;background:var(--surface);}
 .wo-ins-nm{font-size:14px;margin-bottom:6px;}
+.wo-ins-nm .wo-ins-met{margin-left:10px;padding:3px 10px;font-size:13px;vertical-align:middle}.wo-ins-nm .wo-ins-met.on{background:#22c55e;border-color:#22c55e;color:#fff;font-weight:800}
 .wo-ins-dp{font-weight:700;}
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-ins-ct a{color:var(--accent);text-decoration:none;}
@@ -4208,7 +4209,7 @@ function woInsHtml(j){
       <div class="wo-pkrow">${_woPk('co:'+k,x.co?esc(x.co):'保険会社を選ぶ',`<div class="check-group">${_insDir().map((c,i)=>`<button type="button" class="selbtn${x.co===c.n?' on':''}" onclick="_woPkDone('co:'+${ka});woInsCo(${ka},${i})">${esc(c.n)}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('co:'+${ka});woInsCoNew(${ka})">＋ 新しい保険会社</button></div>`,x.co&&!co?esc(x.co)+'（一覧から外した会社）':'')}<button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()">📠 FAXの写真から読み取る</button><input type="file" accept="image/*" hidden onchange="woInsFax(${ka},this)"></div>
       ${x.co?`<label style="margin-top:8px">👤 アジャスター（AJ）　<small style="font-weight:400">${esc(x.co)}</small></label>
       ${_woPk('aj:'+k,a?esc(a.n)+(dept?`<small class="wo-pk-sub">${esc(dept)}</small>`:''):'アジャスターを選ぶ',`<div class="check-group">${ajs.map((y,i)=>`<button type="button" class="selbtn${x.aj===y.n?' on':''}" onclick="_woPkDone('aj:'+${ka});woInsAj(${ka},${i})">${esc(y.n)}${y.dept?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${esc(y.dept)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('aj:'+${ka});woInsAjForm(${ka},-1)">＋ 新しいアジャスター</button>${co?`<button type="button" class="selbtn" onclick="woInsCoEdit(${ka})" title="保険会社の名前を直す・一覧から外す">✏️ 保険会社を直す</button>`:''}</div>`)}`:''}
-      ${a?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}${dept?`　<span class="wo-ins-dp">${esc(dept)}</span>`:''}　AJ <b>${esc(a.n)}</b></div>
+      ${a?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}${dept?`　<span class="wo-ins-dp">${esc(dept)}</span>`:''}　AJ <b>${esc(a.n)}</b><button type="button" class="selbtn wo-ins-met${x.met?' on':''}" onclick="woInsMet(${ka})" title="AJ と打ち合わせが済んだら押す（もう一度押すと消える）">${x.met?'✅ 打ち合わせ済み':'🤝 打ち合わせ済みにする'}</button></div>
         <div class="wo-ins-ct">${tel?`<a href="tel:${esc(String(tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(tel)}</a>`:'<span>📞 TEL —</span>'}${fax?`<span>📠 FAX ${esc(fax)}</span>`:'<span>📠 FAX —</span>'}${mail?`<a href="mailto:${esc(mail)}">✉️ ${esc(mail)}</a>`:'<span>✉️ メール —</span>'}</div>
         <button type="button" class="btn wo-ins-ed" onclick="woInsAjForm(${ka},${ajs.indexOf(ajs.find(y=>y.n===x.aj))})">✏️ 連絡先を直す</button></div>`:''}
       ${x.co?(()=>{ const dks=co?(co.dk||[]):[], dk=x.desk&&(x.desk.dept||x.desk.n)?x.desk:null, lab=y=>esc(y.dept||y.n), sub=y=>y.dept&&y.n?esc(y.n):'';
@@ -4245,8 +4246,11 @@ function woInsCo(k,i){ const j=_woCurJob(), c=_insDir()[i]; if(!j||!c) return; c
   if(x.co===c.n){ j.ins[k]={}; } else { j.ins[k]={co:c.n}; }
   woTouch(j,true); woRenderDetail(); }
 function woInsAj(k,i){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k), c=_insCo(x.co), a=c&&(c.aj||[])[i]; if(!a) return;
+  delete x.met;   // 12/9：AJ を変えたら「打ち合わせ済み」は外す
   if(x.aj===a.n){ delete x.aj; delete x.dept; delete x.tel; delete x.fax; delete x.mail; } else { x.aj=a.n; x.dept=a.dept||''; x.tel=a.tel||''; x.fax=a.fax||''; x.mail=a.mail||''; }
   woTouch(j,true); woRenderDetail(); }
+// 12/9：AJ と打ち合わせ済み（保険の種類ごと。j.ins[k].met）
+function woInsMet(k){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); if(!x.aj) return; if(x.met) delete x.met; else x.met=1; woTouch(j,true); woRenderDetail(); }
 // 入力の小さな画面（保険会社・AJ）
 function _insForm(title,fields,btns){ return new Promise(res=>{
   const ov=document.createElement('div'); ov.className='cf-ov'; ov.style.zIndex=9600;
