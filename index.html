@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="b4805cfa74">
+<meta name="ark-ver" content="693f10a306">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -543,7 +543,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins-dp{font-weight:700;}
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-cp{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 5px;font-size:13px;line-height:1.4;border:1px solid var(--border,#475569);border-radius:6px;background:transparent;color:inherit;cursor:pointer;vertical-align:middle}.wo-cp:active{background:#e4ff1a;color:#111}
-.wo-cprow{display:flex;gap:6px;align-items:stretch}.wo-cprow input{flex:1;min-width:0}.wo-cp.big{margin-left:0;padding:0 12px;font-size:16px}
+.wo-cprow{display:flex;gap:6px;align-items:stretch}
+.wo-ask{margin:8px 0;padding:10px 12px;border:2px solid #fde047;border-radius:10px;background:rgba(253,224,71,.12);display:flex;flex-direction:column;gap:6px;cursor:default}.wo-ask b{color:#fde047;font-size:15px}.wo-ask span{font-size:13px;line-height:1.5}
+.wo-ask-b{display:flex;flex-wrap:wrap;gap:6px}.wo-ask-b .btn{padding:6px 12px;font-size:13px}.wo-ask.c{margin:6px 0 2px;padding:8px 10px}.wo-ask.c b{font-size:13px}.wo-cprow input{flex:1;min-width:0}.wo-cp.big{margin-left:0;padding:0 12px;font-size:16px}
 .wo-ins-ct a{color:var(--accent);text-decoration:none;}
 .wo-ins-ed{margin-top:8px;font-size:13px;padding:6px 12px;min-height:0;}
 .wo-loan-sheet{border:2px dashed var(--accent);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6;}
@@ -4453,6 +4455,21 @@ async function woInsCard(k,input){
 }
 // 協定は、お支払い区分で保険（車両保険・対物保険）を選んだときだけ
 function _woNeedKyotei(j){ return _woPays(j).some(p=>/保険/.test(p)); }
+// ── 12/10：入出庫管理表で、番号の無い車の車種が大きく変わったとき（通知パネルが j.sheetAsk を入れる）：「同じ車ですか？」──
+//  ・同じ車 → この作業指示の車種を表の車種に直す（写真・工程・部品はそのまま）
+//  ・別の車 → 通知パネルが次の確認（5分以内）で、表の行に新しい作業指示を作る。この作業指示は表とのつながりを外して作業中のまま残す
+function _woAskHtml(j,card){ const a=j&&j.sheetAsk; if(!a||j.archived||a.ans) return a&&a.ans==='new'&&!j.archived?`<div class="wo-ask${card?' c':''}"><b>🕒 「別の車」にしました</b><span>表の ${esc(a.row||'')} に、新しい作業指示を作っています（5分ほど）</span></div>`:'';
+  const nm=x=>esc([x.car||'',x.plate||''].join(' ').trim()||'（空）'), fr={car:a.from,plate:a.fromPlate};
+  return `<div class="wo-ask${card?' c':''}" onclick="event.stopPropagation()"><b>⚠️ 同じ車ですか？</b><span>表の ${esc(a.row||'')} の車種が「${nm(fr)}」→「${nm(a)}」に変わりました。</span>
+    <div class="wo-ask-b"><button type="button" class="btn btn-primary" onclick="woAskAns('${j.id}','same')">同じ車（車種を直す）</button><button type="button" class="btn" onclick="woAskAns('${j.id}','new')">別の車（新しく作る）</button></div></div>`; }
+async function woAskAns(id,k){ const j=JOBS.find(x=>x.id===id); if(!j||!j.sheetAsk) return; const a=j.sheetAsk;
+  if(k==='same'){ if(!await askConfirm(`この作業指示の車種を「${a.car}」に直します。
+写真・工程・部品はそのままです。よろしいですか？`,'同じ車')) return;
+    j.car=a.car; if(a.plate&&!j.plate) j.plate=a.plate; delete j.sheetAsk; woTouch(j,true); toast('同じ車にしました（車種を直しました）',4000); }
+  else { if(!await askConfirm(`表の ${a.row} の「${a.car}」を、別の車として新しい作業指示にします（5分ほどでできます）。
+この作業指示（${a.from||''}）は表とのつながりを外して、作業中のまま残します。納車していれば「納車済」を押してください。`,'別の車')) return;
+    j.sheetAsk=Object.assign({},a,{ans:'new'}); woTouch(j,true); toast('別の車にしました。5分ほどで新しい作業指示ができます',5000); }
+  woRenderList(); if(WO_CUR===id) woRenderDetail(); }
 function _woStTags(j){
   if(j.archived) return '';
   const t=[];
@@ -5208,7 +5225,7 @@ function _woRenderList(){
       <div class="rt"><span class="wo-due${j.dueDate?'':' none'}">${j.dueDate?'納車 '+_woMD(j.dueDate):'納車日未定'}</span>${j.outDate?`<br><small class="wo-outd">出庫予定日 ${_woMD(j.outDate)}</small>`:''}</div>
       <div class="sub">${j.car&&j.plate?`<span class="wo-plate">${esc(j.plate)}</span>`:''}${j.color?`${j.car&&j.plate?' ／ ':''}カラー ${esc(j.color)}`:''}${!(j.car&&j.plate)&&!j.color?'—':''}</div>
       <div class="rt"><span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)}${!j.archived&&woColor(j)===WO_SHAKEN_COLOR?';color:#fff':''}">${esc(woLabel(j))}${n&&n.who?' · '+esc(n.who):''}</span></div>
-      ${j.inChecked===false&&!j.archived&&!j.partsOnly?`<button type="button" class="wo-cin${j.inDate&&j.inDate<=_woToday()?' now':''}" onclick="woCardCheckIn(event,'${j.id}')">🚗 車が着いたら <b>入庫済にする</b></button>`:''}${_mQkHtml(j)}
+      ${_woAskHtml(j,1)}${j.inChecked===false&&!j.archived&&!j.partsOnly?`<button type="button" class="wo-cin${j.inDate&&j.inDate<=_woToday()?' now':''}" onclick="woCardCheckIn(event,'${j.id}')">🚗 車が着いたら <b>入庫済にする</b></button>`:''}${_mQkHtml(j)}
       ${j.partsOnly?`<div class="sub ln">📍 部品単品</div>`:j.outWork?`<div class="sub ln">📍 外注作業${j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''}</div>`:j.slot&&_woSlotName(j.slot)?`<div class="sub ln">📍 ${esc(_woSlotFull(j))}</div>`:''}
       ${_woAjaOn(j)&&!j.archived&&(!j.aja.date||j.aja.date>=_woToday())?`<div class="sub ln">🤝 AJ立会い ${esc(woAjaText(j,true))}</div>`:''}${woSeibiText_(j)?`<div class="sub ln">${esc(woSeibiText_(j))}</div>`:''}${woShakenText(j)?`<div class="sub ln">${esc(woShakenText(j))}</div>`:''}${_woCau(j)&&!j.archived?`<div class="sub ln wo-cau1${_woCauNew(j)?' new':''}" title="${esc(_woCau(j))}">⚠️ ${esc(_woCau(j))}</div>`:''}${_woWork(j)?`<div class="sub ln wo-work1" title="${esc(_woWork(j))}">📋 ${esc(_woWork(j))}</div>`:''}${_woLoanerLine(j)}${j.archived&&j.autoDelivered==='sheet'?'<div class="sub ln">📋 入庫管理表から消えたため自動で納車済</div>':''}${!j.archived&&j.sheetPlateDiff!=null?`<div class="sub ln" style="color:#ffb020">⚠ 入庫管理表の番号は「${esc(j.sheetPlateDiff||'空欄')}」です。どちらかを直してください</div>`:''}
     </div>`;
@@ -5291,6 +5308,7 @@ function _woRenderDetail(box){
     <div><div class="big">${esc(j.car||j.plate||'（未入力）')}</div><div class="meta wo-plate-d">${esc(j.car?j.plate||'':'')}</div></div>
     <span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)};font-size:13px;padding:4px 12px">${j.archived?'納車済':n?'次の工程：'+esc(n.n):'全工程 完了'}</span>
   </div>
+  ${_woAskHtml(j)}
   ${woCauBar(j)}
   ${woKensaBar(j)}
   ${j.inChecked===false&&!j.archived&&!j.partsOnly?`<div class="wo-inq${j.inDate&&j.inDate<=_woToday()?' now':''}"><div class="wo-inq-t">🅿️ まだ入庫していません${j.inDate?`（入庫予定 ${esc(_woMD(j.inDate))}）`:''}</div><button type="button" class="wo-inq-b" onclick="woCheckIn()"><span class="cq-i">🚗</span><span class="cq-t"><b>入庫済にする</b><small>引き取り・持ち込みで車が着いたら押す${j.loanerUse===true&&j.loanerCar?'（代車も貸出中になります）':''}</small></span><span class="cq-a">▶</span></button></div>`:''}
