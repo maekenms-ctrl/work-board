@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="faf08b7053">
+<meta name="ark-ver" content="e0f3cf7a65">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -4224,13 +4224,13 @@ function woInsHtml(j){
         const di=dk?dks.findIndex(y=>(y.dept||'')===(dk.dept||'')&&(y.n||'')===(dk.n||'')):-1;
         return `<label style="margin-top:10px">☎️ 担当窓口（入庫連絡など・AJとは別）　<small style="font-weight:400">${esc(x.co)}</small></label>
       ${_woPk('dk:'+k,dk?lab(dk)+(sub(dk)?`<small class="wo-pk-sub">${sub(dk)}</small>`:''):'担当窓口を選ぶ',`<div class="check-group">${dks.map((y,i)=>`<button type="button" class="selbtn${i===di?' on':''}" onclick="_woPkDone('dk:'+${ka});woInsDk(${ka},${i})">${lab(y)}${sub(y)?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${sub(y)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('dk:'+${ka});woInsDkForm(${ka},-1)">＋ 新しい窓口</button></div>`)}
-      ${dk?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}　窓口 <b>${lab(dk)}</b>${sub(dk)?'　'+sub(dk):''}</div>
-        <div class="wo-ins-ct">${dk.tel?`<a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
+      ${dk?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}　窓口 <b>${lab(dk)}</b>${_woCp(dk.dept||dk.n)}${sub(dk)?'　'+sub(dk)+_woCp(dk.n):''}</div>
+        <div class="wo-ins-ct">${dk.tel?`<span><a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>${_woCp(dk.tel)}</span>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}${_woCp(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
         <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}
       <label style="margin-top:10px">📋 事案番号</label><div class="wo-cprow"><input value="${esc(x.caseNo||'')}" placeholder="例：1234567890-101" oninput="woInsNo(${ka},this.value)"><button type="button" class="wo-cp big" title="コピー" aria-label="事案番号をコピー" onclick="woCopy(this.previousElementSibling.value)">${WO_CP_ICON}</button></div>`; })():''}
     </div>`; }).join('');
 }
-// 12/9：コピーのボタン（AJ の名前・部署・TEL・FAX・事案番号）
+// 12/9：コピーのボタン（AJ・担当窓口の名前・部署・TEL・FAX、事案番号）
 const WO_CP_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
 function _woCp(t){ t=String(t||'').trim(); return t?`<button type="button" class="wo-cp" title="コピー" aria-label="${esc(t)} をコピー" data-t="${esc(t)}" onclick="woCopy(this.dataset.t)">${WO_CP_ICON}</button>`:''; }
 function woCopy(t){ t=String(t||'').trim(); if(!t){ toast('コピーするものがありません'); return; }
