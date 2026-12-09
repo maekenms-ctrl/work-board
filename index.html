@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="c8b027631b">
+<meta name="ark-ver" content="c8cda1ecec">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -614,7 +614,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ptbl tr.p-in td:first-child input{border-color:#34d399}.wo-ptbl tr.p-bill .wo-ck.bill{color:#f59e0b}
 .wo-pno{display:block;font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.5}
 .wo-qty.many{color:#e4ff1a!important;font-weight:800;border-color:#e4ff1a!important;box-shadow:0 0 0 1px #e4ff1a inset}
-.wo-pno .pn{color:#7dd3fc;font-weight:700;letter-spacing:.3px;white-space:nowrap}.wo-pno .pr{color:#fde047;font-weight:700;white-space:nowrap}
+.wo-pno .pn{color:#7dd3fc;font-weight:700;letter-spacing:.3px;white-space:nowrap}.wo-pno .pr{color:#fde047;font-weight:700;white-space:nowrap}.wo-pno .co{color:#fdba74;font-weight:700;white-space:nowrap}
 .wo-bill{font-size:12px;color:#f59e0b}.wo-bill.ok{color:#34d399}
 .wo-pwait{padding:8px 10px!important;color:#ff6b6b;font-weight:700;font-size:13px;border:1px dashed #ff5c5c!important;border-radius:8px}
 .wo-slip-x{padding:4px 10px;font-size:13px;white-space:nowrap}
@@ -3299,7 +3299,7 @@ async function _woSlipParse(blob){
     const lab=(re,vre)=>{ const L=it.find(i=>re.test(i.s)); if(!L) return ''; const v=it.filter(i=>vre.test(i.s)&&Math.abs(i.y-L.y)<4&&i.x>L.x).sort((a,b)=>a.x-b.x)[0]; return v?v.s:''; };
     if(!pr){ const d=lab(/帳票出力日/,DT), m=d.match(DT); if(m) pr={d:(m[1].length===2?'20'+m[1]:m[1])+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'),t:lab(/帳票出力時間|帳票出力時刻/,/^\d{1,2}:\d{2}(:\d{2})?$/)}; }
     const hSrc=hd(/^出荷元$/);
-    const hName=hd(/部品名|品名|品目|名称/), hQty=it.filter(i=>/^(数量|数|個数)$/.test(i.s)).sort((a,b)=>a.x-b.x)[0]||null, hPrice=hd(/小売単価/)||hd(/単価|定価/), hEta=hd(/お届予定日|納期|入荷予定|お届/), hNo=hd(/^(No|NO|№|番号)$/);
+    const hName=hd(/部品名|品名|品目|名称/), hQty=it.filter(i=>/^(数量|数|個数)$/.test(i.s)).sort((a,b)=>a.x-b.x)[0]||null, hPrice=hd(/小売単価/)||hd(/^(?!.*(仕切|卸|正味|原価|仕入|NET)).*(単価|定価)/), hCost=hd(/仕入|仕切|卸|正味|原価|NET/i), hEta=hd(/お届予定日|納期|入荷予定|お届/), hNo=hd(/^(No|NO|№|番号)$/);
     const hY=Math.max(...[hName,hQty,hPrice,hEta].filter(Boolean).map(h=>h.y),-1e9), top=hY>-1e9?hY-4:1e9;
     const body=it.filter(i=>i.y<top);
     // 行の目印：No の列の数字。なければ品番
@@ -3318,11 +3318,15 @@ async function _woSlipParse(blob){
       const near=(h,f)=>h?row.filter(f).sort((a,b)=>Math.abs(a.x+a.w/2-h.x-15)-Math.abs(b.x+b.w/2-h.x-15))[0]:null;
       const q=near(hQty,i=>/^\d{1,3}$/.test(i.s)&&(!hQty||Math.abs(i.x-hQty.x)<30));
       const prs=hPrice?row.filter(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-(hPrice.x+hPrice.w))<30).sort((a,b)=>b.y-a.y):[];
+      // 12/9：原価。小売単価と同じ列に上下で並ぶとき（ホンダの注文書：上＝小売単価・下＝仕入れ単価）は、下の数を原価にする
+      const stack=hCost&&hPrice&&Math.abs((hCost.x+hCost.w)-(hPrice.x+hPrice.w))<30;
+      let cos=hCost?row.filter(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-(hCost.x+hCost.w))<30).sort((a,b)=>b.y-a.y):[];
+      if(stack) cos=cos.length>=2?[cos[cos.length-1]]:[];
       const dt=row.filter(i=>DT.test(i.s)).sort((a,b)=>(hEta?Math.abs(a.x-hEta.x)-Math.abs(b.x-hEta.x):b.x-a.x))[0];
       let eta=''; if(dt){ const m=dt.s.match(DT); const y=m[1].length===2?'20'+m[1]:m[1]; eta=y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'); }
       if(!name&&!pno) return;
       const src=hSrc?row.filter(i=>isTxt(i)&&Math.abs(i.x-hSrc.x)<60).map(i=>i.s).join(''):'';
-      out.push({pno,name:name.slice(0,60),qty:q?+q.s:1,price:prs.length?+prs[0].s.replace(/,/g,''):0,eta,src});
+      out.push({pno,name:name.slice(0,60),qty:q?+q.s:1,price:prs.length?+prs[0].s.replace(/,/g,''):0,cost:cos.length?+cos[0].s.replace(/,/g,''):0,eta,src});
     });
   }
   out.forEach(p=>{ p.eta0=p.eta; p.eta=_woSlipEta(p.eta,p.src,pr); });
@@ -3349,13 +3353,13 @@ function _woSlipPick(j,L,f,src){
   const draw=()=>{ const n=sel.filter(Boolean).length;
     ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:760px;width:100%"><div class="est-head"><b>📋 部品を書き出す（${esc((f&&f.name)||'部品伝票')}）</b><button type="button" class="btn sl-x">閉じる</button></div>
       <div class="sg-note" style="margin:8px 0">${src==='ai'?'<b>AI が画像から読んだ結果です。品番・数を伝票と見比べてから入れてください。</b>':''}レ点を付けた部品を、部品の表に入れます（状況は「発注済」・届く日は入荷予定に入れます）。${src==='ai'?'届く日は伝票の日付のままです。':'届く日は、伝票の日付を帳票出力時間・出荷元から、うちに届く日に直しています。'}読み間違いは、入れたあとで直せます。</div>
-      <div class="wo-scroll"><table class="wo-tbl wo-sltbl"><tr><th></th><th>品番</th><th>部品名</th><th>数</th><th style="text-align:right">単価</th><th>届く日</th></tr>
-      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}${src!=='ai'&&p.eta!==p.eta0?`<small style="display:block;opacity:.7">伝票 ${p.eta0?esc(_woMD(p.eta0)):'空欄'}${/狭山/.test(p.src||'')?'・狭山':''}</small>`:''}</td></tr>`).join('')}</table></div>
+      <div class="wo-scroll"><table class="wo-tbl wo-sltbl"><tr><th></th><th>品番</th><th>部品名</th><th>数</th><th style="text-align:right">単価</th><th style="text-align:right">原価</th><th>届く日</th></tr>
+      ${L.map((p,i)=>`<tr class="${have(p)?'sl-have':''}"><td><input type="checkbox" data-i="${i}"${sel[i]?' checked':''}></td><td>${esc(p.pno||'')}</td><td>${esc(p.name||'')}${have(p)?'<small> （もう入っています）</small>':''}</td><td>${p.qty}</td><td style="text-align:right">${p.price?'¥'+p.price.toLocaleString():''}</td><td style="text-align:right">${p.cost?'¥'+p.cost.toLocaleString():''}</td><td>${p.eta?esc(_woMD(p.eta)):''}${src!=='ai'&&p.eta!==p.eta0?`<small style="display:block;opacity:.7">伝票 ${p.eta0?esc(_woMD(p.eta0)):'空欄'}${/狭山/.test(p.src||'')?'・狭山':''}</small>`:''}</td></tr>`).join('')}</table></div>
       <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary sl-go"${n?'':' disabled'}>レ点を付けた部品を入れる（${n}点）</button></div></div>`;
     ov.querySelector('.sl-x').onclick=()=>ov.remove();
     ov.querySelectorAll('input[type=checkbox]').forEach(c=>c.onchange=()=>{ sel[+c.dataset.i]=c.checked; draw(); });
     ov.querySelector('.sl-go').onclick=()=>{ const jj=_woCurJob(); if(jj!==j){ ov.remove(); return; } j.parts=j.parts||[]; let k=0;
-      L.forEach((p,i)=>{ if(!sel[i]) return; j.parts.push({id:_woId(),name:p.name||p.pno,qty:p.qty||1,status:'発注済',eta:p.eta||'',pno:p.pno||'',price:p.price||0,slip:(f&&f.name)||''}); k++; });
+      L.forEach((p,i)=>{ if(!sel[i]) return; j.parts.push({id:_woId(),name:p.name||p.pno,qty:p.qty||1,status:'発注済',eta:p.eta||'',pno:p.pno||'',price:p.price||0,cost:p.cost||0,slip:(f&&f.name)||''}); k++; });
       _woSmallPart(j); woTouch(j,true); ov.remove(); woRenderDetail(); woRenderList(); toast(`部品を${k}点入れました（発注済）。届いたら「入荷」にレ点を付けてください`,6000); };
   };
   draw(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); }); document.body.appendChild(ov);
@@ -3437,7 +3441,7 @@ async function _woSlipAI(j,f,blob){
     catch(e){ console.warn('伝票を AI で読む',e); r={ok:false,say:'AI に届きませんでした。電波を確かめて、もう一度ためしてください'}; }
     finally{ clearTimeout(tm); _busy(null); }
     if(!r||!r.ok){ toast((r&&r.say)||'読めませんでした',7000); return; }
-    const L=(Array.isArray(r.items)?r.items:[]).map(x=>({pno:String(x.pno||''),name:String(x.name||''),qty:+x.qty||1,price:+x.price||0,eta:/^\d{4}-\d{2}-\d{2}$/.test(x.eta||'')?x.eta:(/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'')})).filter(x=>x.pno||x.name);
+    const L=(Array.isArray(r.items)?r.items:[]).map(x=>({pno:String(x.pno||''),name:String(x.name||''),qty:+x.qty||1,price:+x.price||0,cost:+x.cost||0,eta:/^\d{4}-\d{2}-\d{2}$/.test(x.eta||'')?x.eta:(/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'')})).filter(x=>x.pno||x.name);
     L.forEach(p=>{ p.eta0=p.eta; });
     if(!L.length){ toast('AI は部品を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); draw(); return; }
     ov.remove(); const jj=_woCurJob(); if(jj!==j){ toast('ほかの車を開いたので、入れるのをやめました',5000); return; }
@@ -5340,7 +5344,7 @@ function _woRenderDetail(box){
   <div class="wo-scroll"><table class="wo-tbl wo-ptbl">
     ${_woPartsWait(j)?'<tr><td colspan="6" class="wo-pwait">⚠ 取替の作業があります。部品はまだ入っていません（未発注）。部品伝票の PDF から「📋 部品を書き出す」で入れてください</td></tr>':''}
     <tr><th style="min-width:140px">部品名</th><th style="width:60px">数</th><th style="min-width:96px">状況</th><th style="min-width:130px">入荷予定</th><th style="min-width:120px">レ点 <span id="wo-bill-n">${_woBillSum(j)}</span></th><th></th></tr>
-    ${(j.parts||[]).map((p,pi)=>`<tr class="wo-tr${p.status==='入荷済'?' p-in':''}${p.billed?' p-bill':''}"><td><input value="${esc(p.name)}" oninput="woPart('${p.id}','name',this.value)">${p.pno||p.price?`<small class="wo-pno">${p.pno?`品番 <b class="pn">${esc(p.pno)}</b>`:''}${p.price?`${p.pno?'・':''}<b class="pr">¥${(+p.price).toLocaleString()}</b>${(+p.qty||1)>1?' ×'+(+p.qty):''}`:''}</small>`:''}</td>
+    ${(j.parts||[]).map((p,pi)=>`<tr class="wo-tr${p.status==='入荷済'?' p-in':''}${p.billed?' p-bill':''}"><td><input value="${esc(p.name)}" oninput="woPart('${p.id}','name',this.value)">${p.pno||p.price||p.cost?`<small class="wo-pno">${p.pno?`品番 <b class="pn">${esc(p.pno)}</b>`:''}${p.price?`${p.pno?'・':''}<b class="pr">¥${(+p.price).toLocaleString()}</b>${(+p.qty||1)>1?' ×'+(+p.qty):''}`:''}${p.cost?`${p.pno||p.price?'・':''}<b class="co">原価 ¥${(+p.cost).toLocaleString()}</b>`:''}</small>`:''}</td>
       <td><input inputmode="numeric" class="wo-qty${(+p.qty||1)>=2?' many':''}" value="${esc(p.qty)}" oninput="this.classList.toggle('many',(+this.value||1)>=2);woPart('${p.id}','qty',this.value)"></td>
       <td><select class="pst" data-st="${esc(p.status||'未発注')}" onchange="this.dataset.st=this.value;woPart('${p.id}','status',this.value)">${WO_PART_ST.map(s=>`<option${p.status===s?' selected':''}>${s}</option>`).join('')}</select></td>
       <td>${p.small?`<div class="wo-eta2"><input type="date" value="${esc(p.eta||'')}" onchange="woPart('${p.id}','eta',this.value)" title="早いとき"><span>〜</span><input type="date" value="${esc(p.eta2||'')}" onchange="woPart('${p.id}','eta2',this.value)" title="遅いとき"></div>`:`<input type="date" value="${esc(p.eta||'')}" onchange="woPart('${p.id}','eta',this.value)">`}</td>
