@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="693f10a306">
+<meta name="ark-ver" content="cad2e33a4a">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -544,6 +544,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-cp{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 5px;font-size:13px;line-height:1.4;border:1px solid var(--border,#475569);border-radius:6px;background:transparent;color:inherit;cursor:pointer;vertical-align:middle}.wo-cp:active{background:#e4ff1a;color:#111}
 .wo-cprow{display:flex;gap:6px;align-items:stretch}
+.wo-wk{display:flex;gap:6px;align-items:center;max-width:240px}.wo-wk>input{flex:1;min-width:0}
+.wo-wk-cal{position:relative;flex:0 0 36px;height:36px;border-radius:8px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e4ff1a' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center/20px 20px no-repeat}
+.wo-wk-cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
 .wo-ask{margin:8px 0;padding:10px 12px;border:2px solid #fde047;border-radius:10px;background:rgba(253,224,71,.12);display:flex;flex-direction:column;gap:6px;cursor:default}.wo-ask b{color:#fde047;font-size:15px}.wo-ask span{font-size:13px;line-height:1.5}
 .wo-ask-b{display:flex;flex-wrap:wrap;gap:6px}.wo-ask-b .btn{padding:6px 12px;font-size:13px}.wo-ask.c{margin:6px 0 2px;padding:8px 10px}.wo-ask.c b{font-size:13px}.wo-cprow input{flex:1;min-width:0}.wo-cp.big{margin-left:0;padding:0 12px;font-size:16px}
 .wo-ins-ct a{color:var(--accent);text-decoration:none;}
@@ -3160,6 +3163,19 @@ window.addEventListener('scroll',_woPaneFit,{passive:true}); window.addEventList
 
 // ── 編集 ──
 function _woCurJob(){ return _woJob(WO_CUR); }
+// ── 12/10：次回車検を和暦で見せる（保存は今までどおり「2028-05-01」の形）──
+function _woWareki(iso){ const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})$/); if(!m) return iso||''; const y=+m[1], k=m[1]+m[2]+m[3];
+  const [g,n]=k>='20190501'?['令和',y-2018]:k>='19890108'?['平成',y-1988]:['昭和',y-1925]; return `${g}${n===1?'元':n}年${+m[2]}月${+m[3]}日`; }
+function _woWarekiParse(t){ t=String(t||'').normalize('NFKC').replace(/\s+/g,'').toUpperCase(); if(!t) return '';
+  const G={'令和':2018,'R':2018,'平成':1988,'H':1988,'昭和':1925,'S':1925}; let y,mo,d,m;
+  if((m=t.match(/^(令和|平成|昭和|R|H|S)(元|\d{1,2})[年.\/\-](\d{1,2})[月.\/\-](\d{1,2})日?$/))) { y=G[m[1]]+(m[2]==='元'?1:+m[2]); mo=+m[3]; d=+m[4]; }
+  else if((m=t.match(/^(\d{4})[年.\/\-](\d{1,2})[月.\/\-](\d{1,2})日?$/))) { y=+m[1]; mo=+m[2]; d=+m[3]; }
+  else return null;
+  const dt=new Date(y,mo-1,d); if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d) return null;
+  return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function woShakenIn(el,isCal){ const box=el.closest('.wo-wk'); const iso=isCal?el.value:_woWarekiParse(el.value);
+  if(iso===null){ toast('日付が読めませんでした。例：令和10年5月1日・R10.5.1',4000); const j=_woCurJob(); el.value=_woWareki(j&&j.shakenExp); return; }
+  woSet('shakenExp',iso); if(box){ box.querySelector('input:not([type=date])').value=_woWareki(iso); box.querySelector('input[type=date]').value=iso; } }
 function woSet(f,v){ const ev=window.event; if(ev&&ev.type==='input'&&ev.isComposing) return;   // 日本語の変換中は何もしない（変換が終わったときに入れる。11/11 注意事項が変換できない件）
   const j=_woCurJob(); if(!j) return; j[f]=v;
   if(f==='slot'){ const s=YARD.spaces.find(x=>x.id===v); if(!(s&&s.memo)) j.slotNote=''; const mm=_ydMergeLoaner(j,v); woTouch(j,true); woRenderList(); ydRender(); woRenderDetail(); if(mm.length) toast(mm.join('。'),5000); return; }
@@ -5342,7 +5358,7 @@ function _woRenderDetail(box){
         <label style="margin-top:10px">登録年月日（和暦）</label>${_frHtml(j.regDate,'woRegD',1)}</div>   <!-- 12/8：初度登録の下に登録年月日 -->
       <div class="od"><label>走行距離（km）</label><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><input value="${v('mileage')}" inputmode="numeric" placeholder="例：45678" style="flex:1 1 140px;min-width:120px;max-width:260px" oninput="this.value=this.value.replace(/[^0-9]/g,'');woSet('mileage',this.value)"><span class="sg-note" style="margin:0">メーターの写真から読むときは「📷 写真」の項目で</span></div></div>
       <div class="od kt"><label>型式</label><input value="${v('kata')}" placeholder="例：DBA-RP3" autocapitalize="characters" oninput="woSet('kata',this.value)"></div>   <!-- 12/8：走行距離と次回車検の間 -->
-      <div class="od"><label>次回車検（有効期間の満了日）</label><input type="date" value="${v('shakenExp')}" onchange="woSet('shakenExp',this.value)" style="max-width:220px"></div>   <!-- 12/4：車検証QRから入る -->
+      <div class="od"><label>次回車検（有効期間の満了日）</label><div class="wo-wk"><input value="${esc(_woWareki(j.shakenExp))}" placeholder="例：令和10年5月1日" onchange="woShakenIn(this)"><span class="wo-wk-cal" title="カレンダーから選ぶ"><input type="date" value="${v('shakenExp')}" onchange="woShakenIn(this,1)" onclick="try{this.showPicker()}catch(e){}" tabindex="-1" aria-label="カレンダーから選ぶ"></span></div></div>   <!-- 12/4：車検証QRから入る。12/10：和暦で見せる -->
     </div></div>
     ${(()=>{ const e=_woEstFor(j); return e?`<div class="field span2"><button type="button" class="btn" style="width:100%;justify-content:center" onclick="woEstFill()">🧾 見積りツールの車両情報を入れる（${esc([e.chassis&&'車台 '+e.chassis,e.color&&'カラー '+e.color,e.ptype].filter(Boolean).join(' ／ '))}）</button></div>`:''; })()}
     ${j.sheetId||j.sheetKey?`<div class="field span2" style="text-align:right;margin-top:-4px"><button type="button" class="btn" style="font-size:12px;padding:4px 10px" onclick="woSheetUnlink()">🔗 入庫管理表とのつながりを外す</button></div>`:''}
@@ -5601,7 +5617,7 @@ h2{font-size:12px;margin:10px 0 4px;padding-left:6px;border-left:4px solid #111;
 <div class="sub">${esc(j.car||'')}</div>
 <table class="info">
 ${row('依頼元',(j.outsrc||[]).map(x=>`<span class="ty" style="background:${_woOutColor(x)}">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join(' ')+((_woWork(j)||j.outsrcNote)?'　'+esc(_woWork(j)||j.outsrcNote):''))}${row('入庫日',esc(_woMD(j.inDate)))}${row('納車予定',`<span class="big">${esc(j.dueDate?j.dueDate.replace(/-/g,'/'):'未定')}</span>`)}${j.outDate?row('出庫予定日',esc(j.outDate.replace(/-/g,'/'))):''}
-${row('カラー',esc([j.color,j.paintType].filter(Boolean).join('　')))}${j.shakenExp?row('次回車検',esc(j.shakenExp.replace(/-/g,'/'))):''}${row('車台番号',esc(j.chassis))}${j.kata?row('型式',esc(j.kata)):''}${j.typeNo||j.ruiNo?row('型式指定・類別',esc([j.typeNo||'—',j.ruiNo||'—'].join(' - '))):''}
+${row('カラー',esc([j.color,j.paintType].filter(Boolean).join('　')))}${j.shakenExp?row('次回車検',esc(_woWareki(j.shakenExp))):''}${row('車台番号',esc(j.chassis))}${j.kata?row('型式',esc(j.kata)):''}${j.typeNo||j.ruiNo?row('型式指定・類別',esc([j.typeNo||'—',j.ruiNo||'—'].join(' - '))):''}
 ${_woSheetName(j)?row('お名前',esc(_woSheetName(j))):''}${woSeibiText_(j)?row('整備内容',esc(woSeibiText_(j))):''}${woShakenText(j)?row('点検・車検',esc(woShakenText(j))):''}${row('受付担当',esc(j.staff))}${_woAjaOn(j)?row('AJ立会い',esc(woAjaText(j))):''}${row('お支払い',esc(j.pay||''))}${row('作業前写真',_woPhState(j))}${_woNeedKyotei(j)?row('協定',j.kyotei||'未完'):''}${_woInsKinds(j).map(k=>{ const x=(j.ins||{})[k]||{}; return x.co||x.aj?row(esc(k),esc([x.co,x.dept,x.aj?'AJ '+x.aj:'',x.tel?'TEL '+x.tel:'',x.fax?'FAX '+x.fax:'',x.mail].filter(Boolean).join('　'))):''; }).join('')}${row('代車',j.loanerUse===true?esc('あり　'+[_lbLabel(j.loanerCar),(j.loanerFrom||j.loanerTo)?_woMD(j.loanerFrom)+'〜'+_woMD(j.loanerTo):''].filter(Boolean).join('　')):j.loanerUse===false?'なし':'')}${row('置き場所',j.partsOnly?'部品単品（車両なし）':j.outWork?'外注作業'+(j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''):esc(j._slotFull!=null?j._slotFull:_woSlotFull(j)))}${row('部品発注元',esc(_woSupplierNames(j)))}${row('ガラス業者',esc(_woGlassName(j)))}${row('コーティング',j.coating?'<b>あり</b>　'+esc(j.coatType||'（種類未記入）'):_woCoatNo(j)?'なし':'（未選択）')}
 </table></div>
 <div>${map}${skel}<div class="lg">${WO_TASK_TYPES.map(k=>`<span style="background:${WO_TYPE_COLOR[k]}">${k}</span>`).join('')}</div></div></div>
