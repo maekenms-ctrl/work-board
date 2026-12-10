@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="cad2e33a4a">
+<meta name="ark-ver" content="fec1fe8c16">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2281,7 +2281,7 @@ async function ydRestoreBak(auto){ const b=_ydBakGet(); if(!b){ toast('この端
   const names=b.spaces.map(x=>x.name).slice(0,8).join('・')+(b.spaces.length>8?' ほか':'');
   if(!await askConfirm(`${auto?'配置図のレイアウトが、トラブルで標準のレイアウトに戻されています。\n':''}この端末に残っている前のレイアウト（${new Date(b.at).toLocaleString('ja-JP')}・置き場所${b.spaces.length}か所：${names}）に戻しますか？\n（全員の配置図が変わります。車の置き場所の記録はそのままなので、元の場所に戻ります）`,'戻す')) return;
   YARD.spaces=b.spaces; _ydChanged(); ydRender(); toast('レイアウトを戻しました'); }
-function _ydLoadLocal(){ try{ const y=JSON.parse(_lsGet('wo-yard')||'null'); if(y) _ydRenameKeys(y); if(y&&Array.isArray(y.spaces)){ YARD={spaces:_ydMigrate(y.spaces,y.v),lpos:y.lpos||{},pmemo:y.pmemo||{},lret:y.lret||{},staff:y.staff||[],shide:y.shide||{},xfDone:y.xfDone&&typeof y.xfDone==='object'?y.xfDone:{},ins:Array.isArray(y.ins)?y.ins:[],chassis:y.chassis&&typeof y.chassis==='object'?y.chassis:{},coat:Array.isArray(y.coat)?y.coat:[],vt:typeof y.vt==='string'?y.vt:'',updated:y.updated||'',v:YD_VER}; if(y.v!==YD_VER) _ydSaveLocal(); } }catch(e){} }
+function _ydLoadLocal(){ try{ const y=JSON.parse(_lsGet('wo-yard')||'null'); if(y) _ydRenameKeys(y); if(y&&Array.isArray(y.spaces)){ YARD={spaces:_ydMigrate(y.spaces,y.v),lpos:y.lpos||{},pmemo:y.pmemo||{},lret:y.lret||{},lretId:y.lretId||{},staff:y.staff||[],shide:y.shide||{},xfDone:y.xfDone&&typeof y.xfDone==='object'?y.xfDone:{},ins:Array.isArray(y.ins)?y.ins:[],chassis:y.chassis&&typeof y.chassis==='object'?y.chassis:{},coat:Array.isArray(y.coat)?y.coat:[],vt:typeof y.vt==='string'?y.vt:'',updated:y.updated||'',v:YD_VER}; if(y.v!==YD_VER) _ydSaveLocal(); } }catch(e){} }
 // 変更を保存（入力中はまとめて0.6秒後）
 function woTouch(j,now){
   j.updatedAt=new Date().toISOString();
@@ -2387,7 +2387,7 @@ function _ydCloudPut(){
   if(!_woCloudOk()) return;
   const {fs}=CLOUD.fb; const d=_woClean(YARD), base=WOC.ybase; WOC.ybase=_woClean(d);
   // 駒の置き場所・メモなどは駒ごとに送る（2台で同時に動かしても、もう片方の変更を消さない）
-  _woSendDiff(fs.doc(CLOUD.db,'yard','layout'),base,d,['lpos','pmemo','lret','shide','chassis','xfDone'],{by:(CLOUD.user&&CLOUD.user.email)||'',at:fs.serverTimestamp()},e=>{ WOC.ybase=null; _woSendErr(e,'yard'); });
+  _woSendDiff(fs.doc(CLOUD.db,'yard','layout'),base,d,['lpos','pmemo','lret','lretId','shide','chassis','xfDone'],{by:(CLOUD.user&&CLOUD.user.email)||'',at:fs.serverTimestamp()},e=>{ WOC.ybase=null; _woSendErr(e,'yard'); });
 }
 // 送れなかったとき：権限がないときだけ共有を止める。それ以外（通信が一瞬切れた・1件だけ送れなかった）は止めずに知らせるだけ
 function _woSendErr(e,name){ if(/permission/.test(String(e&&e.code||e))) return _woCloudErr(e,name); console.warn('送信',name,e); WOC.sendErr=Date.now(); if(!WOC._seT||Date.now()-WOC._seT>20000){ WOC._seT=Date.now(); toast('共有へ送れなかった変更があります（自動で送り直します）：'+_netMsg(e),5000); } }
@@ -2595,7 +2595,7 @@ function woCloudStart(){
       if(first&&_ydIsDefault(v.spaces)){ const bk=!_ydIsDefault(YARD.spaces)&&YARD.spaces.length?{spaces:YARD.spaces,at:YARD.updated||new Date().toISOString()}:_ydBakGet();
         if(bk){ _lsSet('wo-yard-bak',JSON.stringify(bk)); if(!WOC._askBak){ WOC._askBak=true; setTimeout(()=>ydRestoreBak(true),1200); } } }
       else if(!_ydIsDefault(v.spaces)) setTimeout(_ydBakSave,0);
-      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],coatMig:v.coatMig||'',vt:typeof v.vt==='string'?v.vt:'',updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
+      const old=(+v.v||0)<YD_VER; /* 自分より新しい版のレイアウトは書き直さない（版の違う端末どうしで書き合いが止まらなくなるのを防ぐ） */ YARD={spaces:_ydMigrate(v.spaces,v.v),lpos:v.lpos||{},pmemo:v.pmemo||{},lret:v.lret||{},lretId:v.lretId||{},staff:v.staff||[],shide:v.shide||{},xfDone:v.xfDone&&typeof v.xfDone==='object'?v.xfDone:{},ins:Array.isArray(v.ins)?v.ins:[],chassis:v.chassis&&typeof v.chassis==='object'?v.chassis:{},coat:Array.isArray(v.coat)?v.coat:[],coatMig:v.coatMig||'',vt:typeof v.vt==='string'?v.vt:'',updated:v.updated||'',v:YD_VER}; _ydSaveLocal(); /* 版の違いだけでは共有へ書き返さない（版の違う端末どうしで書き合いが起きないように。直した内容は、次にレイアウトや駒を動かしたときに送られる） */ } }
     else if(first){ _ydCloudPut(); }
     try{ _woXferBadge(); if(document.getElementById('wo-xf-ov')) woXferRender(); }catch(e){}
     WOC._forceR=true; _woRenderSoon();   // 押している最中は待ってから描く
@@ -3493,7 +3493,7 @@ function _woReturnLoaner(j){
       }
     } else if(L.src==='sheet'){
       // 入庫管理表（K列）の代車：表の返却日を待たずに、作業ボードでは返却扱いにする
-      YARD.lret[L.car]=t;
+      YARD.lret[L.car]=t; _ydRetMark(L.car,L.id);
       msg.push(`${_lbLabel(L.car)}を返却扱いにしました（入庫管理表の返却日も入れてください）`);
     } else if(ok){
       const {fs}=CLOUD.fb; fs.setDoc(fs.doc(CLOUD.db,'loaner',L.id),{to:L.to>t?t:L.to,returned:true},{merge:true}).catch(()=>{});
@@ -3514,7 +3514,7 @@ async function ydReturnLc(n){
   const who=b.name?`（${b.name}）`:'';
   if(!await askConfirm(`${_lbLabel(n)}${who}を返却にしますか？\n駒は「待機中」の欄に戻ります`,'返却にする')) return;
   const t=_woToday(); YARD.lpos=YARD.lpos||{}; YARD.lret=YARD.lret||{};
-  if(b.src==='sheet'){ YARD.lret[n]=t; }
+  if(b.src==='sheet'){ YARD.lret[n]=t; _ydRetMark(n,b.id); }
   else {
     const j=JOBS.find(x=>x.loanerBook&&(x.loanerBook===b.id||x.loanerBook===_cloudKey(b.id)));
     if(j){ j.loanerReturned=true; if(!j.loanerTo||j.loanerTo>t) j.loanerTo=t; woTouch(j,true); }
@@ -3525,6 +3525,11 @@ async function ydReturnLc(n){
   delete YARD.lpos[n]; _ydChanged(); ydRender();
   toast(`${_lbLabel(n)}を返却にしました${b.src==='sheet'?'（入庫管理表の返却日も入れてください）':''}`,5000);
 }
+// 12/10：入庫管理表（K列）の代車を作業ボードで返却扱いにした印（YARD.lret＝返した日・YARD.lretId＝返した貸出の表の行）
+//  返した日より前に始まった貸出は返却済として見ない。返した日と同じ日に始まった貸出は、返した行のときだけ返却済（同じ日に返して、別のお客様に貸したときは貸出中）
+function _ydRetMark(car,id){ YARD.lretId=YARD.lretId||{}; if(id) YARD.lretId[car]=String(id); else delete YARD.lretId[car]; }
+function _ydRetIgnore(b){ if(!b||b.src!=='sheet') return false; const r=(YARD.lret||{})[b.car]; if(!r) return false;
+  if(b.from<r) return true; if(b.from>r) return false; const id=(YARD.lretId||{})[b.car]; return !!id&&id===String(b.id); }
 // 入庫管理表（K列）の代車：その車がすでに納車済なら、作業ボードでは返却扱いにする
 function _woArchivedSheetReturn(){
   if(!LB.sheet||!LB.sheet.length||SEC.locked) return;
@@ -3532,11 +3537,11 @@ function _woArchivedSheetReturn(){
   YARD.lret=YARD.lret||{}; let ch=false;
   for(const b of LB.sheet){
     if(b.src!=='sheet'||!(b.from<=t&&t<=b.to)) continue;
-    if(YARD.lret[b.car]&&b.from<=YARD.lret[b.car]) continue;
+    if(_ydRetIgnore(b)) continue;
     const ds=(String(b.name||'').normalize('NFKC').replace(/(\d)[・.\-‐ー](?=\d)/g,'$1').match(/\d+/g)||[]).map(d=>d.replace(/^0+/,'')||'0');
     const j=JOBS.find(x=>x.archived&&x.deliveredAt&&x.deliveredAt.slice(0,10)>=lim&&x.deliveredAt.slice(0,10)>=b.from&&ds.includes(_woPlateNo(x.plate)));
     if(!j) continue;
-    YARD.lret[b.car]=t; if(YARD.lpos) delete YARD.lpos[b.car]; ch=true;
+    YARD.lret[b.car]=t; _ydRetMark(b.car,b.id); if(YARD.lpos) delete YARD.lpos[b.car]; ch=true;
   }
   if(ch){ _ydChanged(); try{ ydRender(); }catch(e){} }
 }
@@ -5024,7 +5029,7 @@ function _woCheckInCore(j){
     if(!j.loanerFrom||j.loanerFrom>t) j.loanerFrom=t;
     if(j.loanerTo&&j.loanerTo<j.loanerFrom) j.loanerTo=j.loanerFrom;
     delete j.loanerReturned; lbSync(j);
-    if(!rent){ YARD.lpos=YARD.lpos||{}; if(j.slot) delete YARD.lpos[j.loanerCar]; if(YARD.lret) delete YARD.lret[j.loanerCar]; _ydChanged(); }
+    if(!rent){ YARD.lpos=YARD.lpos||{}; if(j.slot) delete YARD.lpos[j.loanerCar]; if(YARD.lret) delete YARD.lret[j.loanerCar]; if(YARD.lretId) delete YARD.lretId[j.loanerCar]; _ydChanged(); }
     msg.push(`${_lbLabel(j.loanerCar)}を貸出中にしました${!rent&&!j.slot&&YARD.lpos[j.loanerCar]?'（駒はお客様の車を配置図に置いたときに消えます）':''}`);
   }
   return msg;
@@ -5910,9 +5915,9 @@ const YD_XPIECES=[{n:'回送レンタカー1',k:'rent',lab:'レンタカー1'},{
 const YD_XKIND={rent:{ic:'🚗',sub:'レンタカー',c:'#ffb020'},other:{ic:'🏷',sub:'その他車両（下取り・販売）',c:'#a78bfa'},kaiso:{ic:'🏷',sub:'その他車両',c:'#a78bfa'}};
 // 駒の表示名
 function _ydPn(n){ const x=YD_XPIECES.find(p=>p.n===n); return x?x.lab:n; }
-function _ydLcOut(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB==='undefined'||!LB.live) return null; const t=_woToday(), r=(YARD.lret||{})[n]; return _lbAll().find(b=>!b.returned&&b.car===n&&b.from<=t&&t<=b.to&&!(b.src==='sheet'&&r&&b.from<=r)&&!_woLoanPending(b))||null; }
+function _ydLcOut(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB==='undefined'||!LB.live) return null; const t=_woToday(); return _lbAll().find(b=>!b.returned&&b.car===n&&b.from<=t&&t<=b.to&&!_ydRetIgnore(b)&&!_woLoanPending(b))||null; }
 // 11/26：お客様の車がまだ入庫していない（＝これから渡す）代車の予約。駒は待機中のまま「貸出予定」の印を付ける
-function _ydLcPlan(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB==='undefined'||!LB.live) return null; const t=_woToday(), r=(YARD.lret||{})[n]; return _lbAll().find(b=>!b.returned&&b.car===n&&b.from<=t&&t<=b.to&&!(b.src==='sheet'&&r&&b.from<=r)&&_woLoanPending(b))||null; }
+function _ydLcPlan(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB==='undefined'||!LB.live) return null; const t=_woToday(); return _lbAll().find(b=>!b.returned&&b.car===n&&b.from<=t&&t<=b.to&&!_ydRetIgnore(b)&&_woLoanPending(b))||null; }
 // 12/8：代車の次の予定（入庫管理表・代車カレンダーから）。駒の余白に「次 12/10〜12/15 フィット 6785」と出す（お客様名は出さない）
 function _ydLcNext(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB==='undefined'||!LB.live) return null; const t=_woToday();
   return _lbAll().filter(b=>!b.returned&&b.car===n&&b.from>t).sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)[0]||null; }
