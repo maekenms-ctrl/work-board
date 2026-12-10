@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="fec1fe8c16">
+<meta name="ark-ver" content="22a794fa01">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2293,7 +2293,7 @@ function _woCloudOk(){ return CLOUD.started&&WOC.live&&!WOC.err; }   // WOC.err 
 // 作業指示ごとに「共有から受け取ったときの内容」を覚える（WO_ORIG）。送るのは、この端末で実際に変えた項目だけ
 //  → ほかの端末や入出庫管理表（Apps Script）が同じ時に直した項目を、古い内容で上書きしない
 const WO_ORIG=new WeakMap();
-const WO_NEST=['steps','seibi','shaken','ins','phStg','aja'];
+const WO_NEST=['steps','seibi','shaken','ins','phStg','aja','phNo'];
 function _woUnsent(){ try{ return JSON.parse(_lsGet('wo-unsent')||'{}')||{}; }catch(e){ return {}; } }
 function _woUnsentSet(id,on){ try{ const u=_woUnsent(); if(on) u[id]=Date.now(); else delete u[id]; _lsSet('wo-unsent',JSON.stringify(u)); }catch(e){} }
 function _woCloudPut(j){
@@ -3739,6 +3739,7 @@ function woPhotoDel(i,pid){
   const p=pid?WO_PHOTOS.find(x=>x.pid===pid):WO_PHOTOS[i]; if(!p) return;
   if(!p.pid) p.pid=_woPid();
   _woPhMarkDel(jid,p.pid);
+  _woPhNumber(j,WO_PHOTOS); if(j.phNo&&j.phNo[p.pid]){ delete j.phNo[p.pid]; woTouch(j,true); }   // 12/11：番号は詰めない（一番大きい番号 phSeq は残す）
   WO_PHOTOS=WO_PHOTOS.filter(x=>x!==p); woRenderPhotos();   // 画面からはすぐ消す
   const r=_WO_PHQ.then(async()=>{   // 写真の取り込みと順番に（取り込みが終わったあとで端末の保存からも消す）
     const arr=_woPhDrop(jid,(await woPhotosGet(jid)).filter(x=>x!==p&&!(x.d===p.d&&!x.pid)));
@@ -3774,7 +3775,7 @@ function woPhotoSavePC(){
   const draw=()=>{ ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:820px;width:100%"><div class="est-head"><b>💾 写真をPCに保存（${sel.size}／${ph.length}枚を選択中）</b><button type="button" class="btn pc-x">閉じる</button></div>
     <div class="sg-note" style="margin:8px 0">クリック＝その1枚だけ／<b>Ctrl＋クリック</b>＝1枚ずつ足す・外す／<b>Shift＋クリック</b>＝まとめて選ぶ。${canDir?'「フォルダーを選んで保存」で、保存先のフォルダー（NASも可）を選ぶと、そのフォルダーにそのまま入ります（新しいフォルダーは作りません）。':'このブラウザではフォルダーを選べないので、ダウンロードのフォルダーに保存します（パソコンの Chrome か Edge ならフォルダーを選べます）。'}</div>
     <div style="display:flex;gap:6px;margin-bottom:8px"><button type="button" class="btn pc-all">全部選ぶ</button><button type="button" class="btn pc-none">全部外す</button></div>
-    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${i+1}${p.tag?'. '+esc(p.tag):''}</div></div>`).join('')}</div>
+    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${_woPhN(j,p,i)}${p.tag?'. '+esc(p.tag):''}</div></div>`).join('')}</div>
     <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary pc-go"${sel.size?'':' disabled'}>${canDir?'📁 フォルダーを選んで保存':'⬇ ダウンロードで保存'}（${sel.size}枚）</button></div></div>`;
     ov.querySelector('.pc-x').onclick=()=>ov.remove();
     ov.querySelector('.pc-all').onclick=()=>{ ph.forEach((p,i)=>sel.add(i)); draw(); };
@@ -3792,7 +3793,7 @@ function woPhotoSavePC(){
 async function _woPhotoSaveGo(j,items,ov){
   if(!items.length) return;
   const car=_woPhNo(j);   // 12/2：写真の名前は「番号_連番」だけ（例：6785_09.jpg）
-  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(x.i+1).padStart(2,'0')+'.'+ext; };
+  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(_woPhN(j,x.p,x.i)).padStart(2,'0')+'.'+ext; };
   const blob=async p=>(await fetch(p.d)).blob();
   if(window.showDirectoryPicker){
     let dir; try{ dir=await window.showDirectoryPicker({id:'ark-photos',mode:'readwrite',startIn:'pictures'}); }catch(e){ if(e&&e.name==='AbortError') return; toast('フォルダーを開けませんでした：'+(e&&e.message||e),6000); return; }
@@ -5485,7 +5486,7 @@ function woPhotoView(i){
   // (cx,cy)：画面のその点を中心に拡大・縮小する
   const zoomAt=(ns,cx,cy)=>{ ns=Math.max(1,Math.min(MAX,ns)); const r=stage.getBoundingClientRect(); const ox=cx-r.left-r.width/2, oy=cy-r.top-r.height/2; tx=ox-(ox-tx)*ns/sc; ty=oy-(oy-ty)*ns/sc; sc=ns; apply(); };
   const reset=()=>{ sc=1; tx=0; ty=0; img.style.transition=''; apply(); };
-  const show=()=>{ const p=WO_PHOTOS[k]; if(!p){ close(); return; } reset(); img.src=p.d; cap.textContent=`${k+1}／${WO_PHOTOS.length}${p.tag?'　'+p.tag:''}`; ov.querySelector('.pv-l').style.visibility=k>0?'':'hidden'; ov.querySelector('.pv-r').style.visibility=k<WO_PHOTOS.length-1?'':'hidden'; };
+  const show=()=>{ const p=WO_PHOTOS[k]; if(!p){ close(); return; } reset(); img.src=p.d; cap.textContent=`${_woPhN(_woCurJob(),p,k)}番（${k+1}／${WO_PHOTOS.length}）${p.tag?'　'+p.tag:''}`; ov.querySelector('.pv-l').style.visibility=k>0?'':'hidden'; ov.querySelector('.pv-r').style.visibility=k<WO_PHOTOS.length-1?'':'hidden'; };
   const go=d=>{ const n=k+d; if(n<0||n>=WO_PHOTOS.length) return; k=n; show(); };
   const key=e=>{ if(e.key==='Escape') close(); else if(e.key==='ArrowLeft') go(-1); else if(e.key==='ArrowRight') go(1); else if(e.key==='+'||e.key===';') zoomAt(sc*1.5,innerWidth/2,innerHeight/2); else if(e.key==='-') zoomAt(sc/1.5,innerWidth/2,innerHeight/2); };
   const close=()=>{ ov.remove(); document.removeEventListener('keydown',key); };
@@ -5545,7 +5546,7 @@ function _woZip(files){
 function _woPhDrag(ev,i){
   try{
     const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!ev.dataTransfer) return;
-    const base=_woPhNo(j), nm=k=>`${base}_${String(k+1).padStart(2,'0')}.jpg`;
+    const base=_woPhNo(j), nm=k=>`${base}_${String(_woPhN(j,WO_PHOTOS[k],k)).padStart(2,'0')}.jpg`;
     const sel=WOPS.jid===j.id?WO_PHOTOS.map((x,k)=>({x,k})).filter(o=>WOPS.sel.has(o.x.pid)):[];
     let blob,name,mime;
     if(sel.length>1&&sel.some(o=>o.x===p)){
@@ -5576,9 +5577,18 @@ function woPhMove(i){
     woTouch(j,true); woPhotosPut(j.id,WO_PHOTOS); woRenderPhotos(); toast(`写真${sel.length}枚を「${_woPhStgName(k)}」へ移しました`); });
   document.body.appendChild(ov);
 }
+// ── 12/11：写真の番号（ファイル名の「6785_31.jpg」の 31）を写真ごとに覚える。消しても番号は詰めず、新しい写真は続きの番号 ──
+//  j.phNo＝{写真のID:番号}・j.phSeq＝今までで一番大きい番号（チームで共有）。前からある写真は、初めて開いたときの並び順の番号で決める
+function _woPhN(j,p,i){ const m=j&&j.phNo; return (m&&p&&p.pid&&+m[p.pid])||(i+1); }
+function _woPhNumber(j,arr){ if(!j||!Array.isArray(arr)||!arr.length) return; j.phNo=j.phNo||{}; let ch=false;
+  const used=new Set(Object.values(j.phNo).map(Number)); let mx=Math.max(+j.phSeq||0,...used,0);
+  const old=j.phSeq==null;   // 前の版で撮った写真だけの作業指示：今の並び順の番号のまま覚える
+  arr.forEach((p,i)=>{ if(!p||!p.pid||j.phNo[p.pid]) return; let n=old&&!used.has(i+1)?i+1:mx+1; j.phNo[p.pid]=n; used.add(n); if(n>mx) mx=n; ch=true; });
+  if(ch||j.phSeq==null||+j.phSeq<mx){ j.phSeq=mx; woTouch(j,true); } }
 function woRenderPhotos(){
   const g=document.getElementById('wo-ph'); if(!g) return;
-  const _j=_woCurJob(); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><input value="${esc(p.tag||'')}" placeholder="${i+1}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
+  try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id) _woPhNumber(jn,WO_PHOTOS); }catch(e){}
+  const _j=_woCurJob(); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><input value="${esc(p.tag||'')}" placeholder="${_woPhN(_j,p,i)}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
   g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=WO_PHOTOS.map((p,i)=>[p,i]).filter(([p])=>_woPhStgOf(_j,p)===x.k); return L.length?`<div class="wo-ph-gh" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
   { const sb=document.getElementById('wo-ph-sent'); if(sb) sb.innerHTML=_woPhSentHtml(_j); }
@@ -5637,7 +5647,7 @@ ${WO_STEPS.map(s=>{ const st=j.steps[s.k]||{}; return `<tr class="${st.need?'':'
 ${(j.parts||[]).length?`<h2>部品</h2><table><tr><th style="width:auto">部品名</th><th>数</th><th>状況</th><th>入荷予定</th><th>入荷確認</th></tr>${j.parts.map(p=>`<tr><td class="w">${esc(p.name)}</td><td class="n">${esc(p.qty)}</td><td>${esc(p.status)}</td><td>${esc(_woMD(p.eta))}${p.eta2?'〜'+esc(_woMD(p.eta2)):''}</td><td style="text-align:center"><span class="ck">${p.status==='入荷済'?'✓':''}</span></td></tr>`).join('')}</table>`:''}
 ${pdfs.length?`<div style="font-size:10px;margin:-4px 0 8px">📎 添付PDF：${pdfs.map(f=>esc(f.name)).join('、')}</div>`:''}
 <h2>注意事項</h2><div class="caution">${esc(j.caution||'')}</div>
-${ph.length?`<h2>写真</h2><div class="ph">${ph.map((p,i)=>`<figure><img src="${p.d}"><figcaption>${i+1}. 【${esc(_woPhStgName(_woPhStgOf(j,p)))}】${esc(p.tag||'')}</figcaption></figure>`).join('')}</div>`:''}
+${ph.length?`<h2>写真</h2><div class="ph">${ph.map((p,i)=>`<figure><img src="${p.d}"><figcaption>${_woPhN(j,p,i)}. 【${esc(_woPhStgName(_woPhStgOf(j,p)))}】${esc(p.tag||'')}</figcaption></figure>`).join('')}</div>`:''}
 <button class="pbtn" onclick="print()">🖨 印刷</button>
 </body></html>`;
   return html;
@@ -5736,10 +5746,10 @@ async function _woPrepShare(){
   for(let i=0;i<WO_PHOTOS.length;i++){
     const p=WO_PHOTOS[i];
     const im=await new Promise((res,rej)=>{ const x=new Image(); x.onload=()=>res(x); x.onerror=rej; x.src=p.d; }).catch(()=>null);
-    const name=`${(j.plate||'photo').replace(/[\\/:*?"<>|\s]/g,'')}_${String(i+1).padStart(2,'0')}.jpg`;
+    const name=`${(j.plate||'photo').replace(/[\\/:*?"<>|\s]/g,'')}_${String(_woPhN(j,p,i)).padStart(2,'0')}.jpg`;
     if(!im){ files.push(_woDataFile(p.d,name)); continue; }
     const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
-    const label=`${j.plate||''} ${i+1}. 【${_woPhStgName(_woPhStgOf(j,p))}】${p.tag||''}`.trim(); const fsz=Math.max(18,Math.round(Math.min(c.width,c.height)*0.045)); const pad=fsz*0.45;
+    const label=`${j.plate||''} ${_woPhN(j,p,i)}. 【${_woPhStgName(_woPhStgOf(j,p))}】${p.tag||''}`.trim(); const fsz=Math.max(18,Math.round(Math.min(c.width,c.height)*0.045)); const pad=fsz*0.45;
     x.font=`bold ${fsz}px "Hiragino Sans","Noto Sans JP",sans-serif`; const tw=x.measureText(label).width;
     x.fillStyle='rgba(228,255,26,.95)'; x.fillRect(0,c.height-fsz-pad*2,tw+pad*2,fsz+pad*2); x.fillStyle='#111'; x.textBaseline='middle'; x.fillText(label,pad,c.height-fsz/2-pad);
     const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',0.85));
@@ -5750,7 +5760,7 @@ async function _woPrepShare(){
 async function woPhotoShare(){
   const j=_woCurJob(); if(!j) return;
   if(!WO_PHOTOS.length){ toast('送る写真がありません。先に撮影するか、写真を選んでください'); return; }
-  const files=(WO_SHARE.key===_woShareKey(j)&&WO_SHARE.files)||WO_PHOTOS.map((p,i)=>_woDataFile(p.d,`photo_${String(i+1).padStart(2,'0')}.jpg`));
+  const files=(WO_SHARE.key===_woShareKey(j)&&WO_SHARE.files)||WO_PHOTOS.map((p,i)=>_woDataFile(p.d,`photo_${String(_woPhN(j,p,i)).padStart(2,'0')}.jpg`));
   if(navigator.share&&navigator.canShare&&navigator.canShare({files})){
     try{ await navigator.share({files}); return; }catch(e){ if(e&&e.name==='AbortError') return; }
   }
