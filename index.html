@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="22a794fa01">
+<meta name="ark-ver" content="dad41a780b">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2610,6 +2610,7 @@ function _woDelSheetDoc(j){
 }
 // ── 整備内容（区分で「整備」を選んだとき）──
 const WO_SEIBI=[
+  {k:'teiki',ic:'📋', n:'定期点検'},        // 12/11：車検の欄から移した（3・6・12・24カ月）
   {k:'oil',  ic:'🛢', n:'エンジンオイル交換'},
   {k:'ac',   ic:'❄️', n:'AC点検'},
   {k:'water',ic:'💧', n:'水漏れ'},
@@ -2623,7 +2624,8 @@ const WO_SEIBI=[
   {k:'elec', ic:'🔌', n:'電装品取付'},
   {k:'other',ic:'📝', n:'その他'},
 ];
-const WO_SUSP=['ブッシュ・ブーツ交換'];   // 12/2：足回りの内容
+const WO_SUSP=['ブッシュ・ブーツ交換'];
+const WO_TEIKI=['3カ月点検','6カ月点検','12カ月点検','24カ月点検'];   // 12/11：定期点検の種類（1つだけ選ぶ）   // 12/2：足回りの内容
 const WO_BRAKE=['フロントブレーキパッド交換','リヤブレーキパッド交換','ABSセンサー交換'];
 const WO_AC_SYM=['ガス漏れ','異音','風量','冷風が出ない','その他'];
 function _woSb(j){ if(!j.seibi||typeof j.seibi!=='object') j.seibi={}; return j.seibi; }
@@ -2637,6 +2639,8 @@ function woSeibiHtml(j){
     if(sym.includes('その他')) h+=`<div class="wo-sbsub"><span></span><input class="wo-search" style="flex:1;min-width:160px" value="${esc(S.ac.other||'')}" placeholder="症状を入力" oninput="woSeibiText(this.value)" onblur="woRenderList()"></div>`;
     h+=`<div class="wo-sbsub"><span>❄️ 蛍光剤</span>${['あり','なし'].map(v=>b(S.ac.dye===v,v,`woSeibiSet('ac','dye','${v}')`)).join('')}</div>`;
   }
+  if(S.teiki&&S.teiki.on){ const it=S.teiki.items||[];
+    h+=`<div class="wo-sbsub"><span>📋 種類</span>${WO_TEIKI.map((v,i)=>b(it.includes(v),v,`woSeibiTeiki(${i})`)).join('')}</div>`; }
   if(S.brake&&S.brake.on){ const it=S.brake.items||[];
     h+=`<div class="wo-sbsub"><span>🛑 内容</span>${WO_BRAKE.map((v,i)=>b(it.includes(v),v,`woSeibiBrake(${i})`)).join('')}</div>`; }
   if(S.susp&&S.susp.on){ const it=S.susp.items||[];
@@ -2649,13 +2653,15 @@ function woSeibi(k){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S[k]=
 function woSeibiSet(k,f,v){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S[k]=S[k]||{on:true}; S[k][f]=S[k][f]===v?'':v; woTouch(j,true); woRenderDetail(); woRenderList(); }
 function woSeibiAc(v){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S.ac=S.ac||{on:true}; const a=S.ac.sym||[]; S.ac.sym=a.includes(v)?a.filter(x=>x!==v):WO_AC_SYM.filter(x=>x===v||a.includes(x)); woTouch(j,true); woRenderDetail(); woRenderList(); }
 function woSeibiBrake(i){ const v=WO_BRAKE[i]; const j=_woCurJob(); if(!j||!v) return; const S=_woSb(j); S.brake=S.brake||{on:true}; const a=S.brake.items||[]; S.brake.items=a.includes(v)?a.filter(x=>x!==v):WO_BRAKE.filter(x=>x===v||a.includes(x)); woTouch(j,true); woRenderDetail(); woRenderList(); }
+function woSeibiTeiki(i){ const v=WO_TEIKI[i]; const j=_woCurJob(); if(!j||!v) return; const S=_woSb(j); S.teiki=S.teiki||{on:true}; const a=S.teiki.items||[]; S.teiki.items=a.includes(v)?[]:[v]; woTouch(j,true); woRenderDetail(); woRenderList(); }
 function woSeibiSusp(i){ const v=WO_SUSP[i]; const j=_woCurJob(); if(!j||!v) return; const S=_woSb(j); S.susp=S.susp||{on:true}; const a=S.susp.items||[]; S.susp.items=a.includes(v)?a.filter(x=>x!==v):WO_SUSP.filter(x=>x===v||a.includes(x)); woTouch(j,true); woRenderDetail(); woRenderList(); }
 function woSeibiNoise(v){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S.noise=S.noise||{on:true}; S.noise.text=v; woTouch(j); }
 function woSeibiOther(v){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S.other=S.other||{on:true}; S.other.text=v; woTouch(j); }
 function woSeibiText(v){ const j=_woCurJob(); if(!j) return; const S=_woSb(j); S.ac=S.ac||{on:true}; S.ac.other=v; woTouch(j); }
 // ── 点検・車検の内容（区分で「車検」を選んだとき）──
-const WO_SHAKEN=[{k:'pre',ic:'🔍',n:'事前点検'},{k:'m3',ic:'📋',n:'3カ月点検'},{k:'m6',ic:'📋',n:'6カ月点検'},{k:'m12',ic:'📋',n:'12カ月点検'},{k:'m24',ic:'📋',n:'24カ月点検'},{k:'sha',ic:'🚘',n:'車検'}];
-function woShakenHtml(j){ const a=Array.isArray(j.shaken)?j.shaken:[]; return `<div class="check-group wo-sb">${WO_SHAKEN.map(x=>`<button type="button" class="selbtn${a.includes(x.k)?' on':''}" onclick="woShaken('${x.k}')">${x.ic} ${x.n}</button>`).join('')}</div>`; }
+// 12/11：3・6・12・24カ月点検は「整備」の「定期点検」へ移した（old：ボタンは出さない。前に選んだ作業指示は文だけ出す）
+const WO_SHAKEN=[{k:'pre',ic:'🔍',n:'事前点検'},{k:'m3',ic:'📋',n:'3カ月点検',old:1},{k:'m6',ic:'📋',n:'6カ月点検',old:1},{k:'m12',ic:'📋',n:'12カ月点検',old:1},{k:'m24',ic:'📋',n:'24カ月点検',old:1},{k:'sha',ic:'🚘',n:'車検'}];
+function woShakenHtml(j){ const a=Array.isArray(j.shaken)?j.shaken:[]; return `<div class="check-group wo-sb">${WO_SHAKEN.filter(x=>!x.old||a.includes(x.k)).map(x=>`<button type="button" class="selbtn${a.includes(x.k)?' on':''}" onclick="woShaken('${x.k}')">${x.ic} ${x.n}</button>`).join('')}</div>`; }
 function woShaken(k){ const j=_woCurJob(); if(!j) return; const a=Array.isArray(j.shaken)?j.shaken:[]; j.shaken=a.includes(k)?a.filter(x=>x!==k):WO_SHAKEN.map(x=>x.k).filter(x=>x===k||a.includes(x)); woTouch(j,true); woRenderDetail(); woRenderList(); }
 // ── 12/2：注意事項を目立たせる（ARK通知は使わない）。車の画面の上に赤い帯、一覧の札・配置図の駒に ⚠。
 //  帯で自分の名前を押すと「確認しました」（cauOk：{名前: 注意事項の文の目印}）。文が変わると確認は消える
@@ -2704,6 +2710,7 @@ function woSeibiText_(j){
     if(x.k==='oil'&&v.elem) d.push('エレメント'+v.elem);
     if(x.k==='ac'){ (v.sym||[]).forEach(t=>d.push(t==='その他'?(v.other||'その他'):t)); if(v.dye) d.push('蛍光剤'+v.dye); }
     if(x.k==='brake'||x.k==='susp') (v.items||[]).forEach(t=>d.push(t));
+    if(x.k==='teiki'&&(v.items||[]).length){ out.push(x.ic+v.items.join('／')); continue; }   // 例：📋12カ月点検
     if(x.k==='noise'&&v.text) d.push(v.text);
     if(x.k==='other'){ if(v.text) out.push(x.ic+v.text); else out.push(x.ic+'その他'); continue; }
     out.push(x.ic+x.n+(d.length?'（'+d.join('／')+'）':''));
