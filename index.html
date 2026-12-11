@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="7240f0a8f5">
+<meta name="ark-ver" content="53c13899ca">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -467,7 +467,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
 .wo-head .big{font-size:20px;font-weight:900;letter-spacing:.03em;}
 /* 12/11：1枚目の写真（車の画面の上・一覧のカード） */
-.wo-hl{display:flex;align-items:center;gap:14px;min-width:0;}
+.wo-hl{flex:1 1 300px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;gap:8px 14px;}
+.wo-hl.ph{grid-template-columns:auto minmax(0,1fr);}
+.wo-hl.ph #wo-hph{grid-row:1/span 2;align-self:start;} .wo-hl.ph:not(:has(.wo-caubar)) #wo-hph{grid-row:auto;align-self:center;}
+.wo-hl .wo-caubar{margin:0;align-self:start;}   /* 12/11：注意事項は写真の横（車名の下） */
+@media (max-width:700px){ .wo-hl .wo-caubar{grid-column:1/-1;} .wo-hl.ph #wo-hph{grid-row:auto;} }
 #wo-hph{display:none;flex:0 0 auto;} #wo-hph.on{display:block;}
 .wo-hph{display:block;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface3);cursor:zoom-in;width:200px;aspect-ratio:4/3;}
 .wo-hph img{display:block;width:100%;height:100%;object-fit:cover;}
@@ -5365,11 +5369,10 @@ function _woRenderDetail(box){
     <div class="wo-scan wo-readbox"><div class="wo-sub" style="flex:1 1 100%;margin:0">🔍 写真から車両データを読む <span>（読んだ内容は「🚗 車両」に入ります・写真は保存しません）</span></div><button type="button" class="btn" onclick="woReadQR()">📷 車検証QRを読む</button><button type="button" class="btn" onclick="document.getElementById('wo-lbl-in').click()">🏷 コーションプレートからカラー番号</button><label class="btn" style="cursor:pointer">🚗 メーターから読む<input type="file" accept="image/*" hidden onchange="woReadOdo(this)"></label><input type="file" id="wo-qr-in" accept="image/*" hidden onchange="woReadQRFile(this)"><div class="wo-shk-drop" role="button" tabindex="0" onclick="document.getElementById('wo-qr-in').click()">🪪 <b>車検証の写真をここにドロップ</b><small>（タップ・クリックで写真を選ぶ）QRコードを読んで、車台番号・型式指定番号などを入れます。写真は保存しません</small></div><input type="file" id="wo-lbl-in" accept="image/*" hidden onchange="woReadLabel(this)"></div>`;
   box.innerHTML=`
   <div class="wo-head">
-    <div class="wo-hl"><div id="wo-hph" class="${_woHeadPhHtml(j)?'on':''}">${_woHeadPhHtml(j)}</div><div><div class="big">${esc(j.car||j.plate||'（未入力）')}</div><div class="meta wo-plate-d">${esc(j.car?j.plate||'':'')}</div></div></div>
+    <div class="wo-hl${_woHeadPhHtml(j)?' ph':''}"><div id="wo-hph" class="${_woHeadPhHtml(j)?'on':''}">${_woHeadPhHtml(j)}</div><div class="wo-ht"><div class="big">${esc(j.car||j.plate||'（未入力）')}</div><div class="meta wo-plate-d">${esc(j.car?j.plate||'':'')}</div></div>${woCauBar(j)}</div>
     <span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)};font-size:13px;padding:4px 12px">${j.archived?'納車済':n?'次の工程：'+esc(n.n):'全工程 完了'}</span>
   </div>
   ${_woAskHtml(j)}
-  ${woCauBar(j)}
   ${woKensaBar(j)}
   ${j.inChecked===false&&!j.archived&&!j.partsOnly?`<div class="wo-inq${j.inDate&&j.inDate<=_woToday()?' now':''}"><div class="wo-inq-t">🅿️ まだ入庫していません${j.inDate?`（入庫予定 ${esc(_woMD(j.inDate))}）`:''}</div><button type="button" class="wo-inq-b" onclick="woCheckIn()"><span class="cq-i">🚗</span><span class="cq-t"><b>入庫済にする</b><small>引き取り・持ち込みで車が着いたら押す${j.loanerUse===true&&j.loanerCar?'（代車も貸出中になります）':''}</small></span><span class="cq-a">▶</span></button></div>`:''}
   ${_phTop?_phHtml:''}
@@ -5643,7 +5646,7 @@ function _woThumbPaint(j){ try{ woRenderList(); }catch(e){} if(j&&WO_CUR===j.id)
 function _woHeadPhHtml(j){ if(!j) return '';
   const f=WO_PHOTOS_FOR===j.id?_woPhFirst(j,WO_PHOTOS):null, d=f?f.d:(j.thumb&&j.thumb.d);
   return d?`<button type="button" class="wo-hph" onclick="woHeadPhOpen()" title="写真を大きく見る"><img src="${d}" alt="1枚目の写真"></button>`:''; }
-function _woHeadPhPaint(){ const el=document.getElementById('wo-hph'); if(!el) return; const h=_woHeadPhHtml(_woCurJob()); if(el.innerHTML!==h) el.innerHTML=h; el.classList.toggle('on',!!h); }
+function _woHeadPhPaint(){ const el=document.getElementById('wo-hph'); if(!el) return; const h=_woHeadPhHtml(_woCurJob()); if(el.innerHTML!==h) el.innerHTML=h; el.classList.toggle('on',!!h); if(el.parentNode) el.parentNode.classList.toggle('ph',!!h); }
 function woHeadPhOpen(){ const j=_woCurJob(); if(!j) return; const f=WO_PHOTOS_FOR===j.id?_woPhFirst(j,WO_PHOTOS):null; const i=f?WO_PHOTOS.indexOf(f):-1;
   if(i>=0) woPhotoView(i); else { const g=document.getElementById('wo-ph'); if(g) g.scrollIntoView({behavior:'smooth',block:'center'}); } }
 // 前から写真がある作業指示：この端末に写真があれば、小さい写真を作る（開いた日に1回・順番に）
