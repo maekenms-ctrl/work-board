@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="5b0c02f240">
+<meta name="ark-ver" content="071a6dc70d">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -5639,6 +5639,12 @@ function woPhMove(i){
 //  j.phNo＝{写真のID:番号}・j.phSeq＝今までで一番大きい番号（チームで共有）。前からある写真は、初めて開いたときの並び順の番号で決める
 function _woPhN(j,p,i){ const m=j&&j.phNo; return (m&&p&&p.pid&&+m[p.pid])||(i+1); }
 function _woPhNumber(j,arr){ if(!j||!Array.isArray(arr)||!arr.length) return; j.phNo=j.phNo||{}; let ch=false;
+  // 12/11b：2台で同じころに番号を付けると、同じ番号が2枚にできる → 1枚だけ残し、ほかは続きの番号に付け直す（どの端末でも同じ結果になる）
+  //  残すのは、PC に保存（写真転送）済みの写真 → 先に撮った写真の順
+  { const sent=new Set((j.phSent&&Array.isArray(j.phSent.pids))?j.phSent.pids:[]), byN={}; let top=Math.max(+j.phSeq||0,...Object.values(j.phNo).map(Number).filter(n=>n>0),0);
+    Object.keys(j.phNo).sort().forEach(pid=>{ const n=+j.phNo[pid]; if(n>0) (byN[n]=byN[n]||[]).push(pid); });
+    Object.keys(byN).map(Number).sort((a,b)=>a-b).forEach(n=>{ const L=byN[n]; if(L.length<2) return;
+      L.sort((a,b)=>(sent.has(b)-sent.has(a))||(a<b?-1:a>b?1:0)); L.slice(1).forEach(pid=>{ j.phNo[pid]=++top; ch=true; }); }); }
   const used=new Set(Object.values(j.phNo).map(Number)); let mx=Math.max(+j.phSeq||0,...used,0);
   const old=j.phSeq==null;   // 前の版で撮った写真だけの作業指示：今の並び順の番号のまま覚える
   arr.forEach((p,i)=>{ if(!p||!p.pid||j.phNo[p.pid]) return; let n=old&&!used.has(i+1)?i+1:mx+1; j.phNo[p.pid]=n; used.add(n); if(n>mx) mx=n; ch=true; });
