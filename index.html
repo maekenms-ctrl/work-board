@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="dad41a780b">
+<meta name="ark-ver" content="7240f0a8f5">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -466,6 +466,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-sec:first-child{margin-top:0;}
 .wo-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
 .wo-head .big{font-size:20px;font-weight:900;letter-spacing:.03em;}
+/* 12/11：1枚目の写真（車の画面の上・一覧のカード） */
+.wo-hl{display:flex;align-items:center;gap:14px;min-width:0;}
+#wo-hph{display:none;flex:0 0 auto;} #wo-hph.on{display:block;}
+.wo-hph{display:block;padding:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface3);cursor:zoom-in;width:200px;aspect-ratio:4/3;}
+.wo-hph img{display:block;width:100%;height:100%;object-fit:cover;}
+@media (max-width:700px){ .wo-hph{width:128px;} .wo-hl{gap:10px;} }
+.wo-card.th{grid-template-columns:auto minmax(0,1fr) auto;}
+.wo-card .wo-th{grid-row:span 2;align-self:center;width:84px;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:7px;border:1px solid var(--border);background:var(--surface3);}
+.wo-card.th>*:not(.pl):not(.sub):not(.rt):not(.wo-th):not(.wo-drag){grid-column:1/-1;}
+@media (max-width:700px){ .wo-card .wo-th{width:68px;} }
+#wo-list{container-type:inline-size;}   /* 一覧の幅に合わせて写真の大きさを変える（狭いときは車種・番号を優先して出さない） */
+@container (max-width:380px){ .wo-card .wo-th{width:60px;} }
+@container (max-width:330px){ .wo-card .wo-th{display:none;} .wo-card.th{grid-template-columns:minmax(0,1fr) auto;} }
 .wo-head .meta{font-size:12px;color:var(--muted);margin-top:2px;}
 .wo-tbl{width:100%;border-collapse:collapse;font-size:13px;}
 .wo-tbl th{font-size:11px;color:var(--muted);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--border);white-space:nowrap;}
@@ -544,6 +557,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-cp{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 5px;font-size:13px;line-height:1.4;border:1px solid var(--border,#475569);border-radius:6px;background:transparent;color:inherit;cursor:pointer;vertical-align:middle}.wo-cp:active{background:#e4ff1a;color:#111}
 .wo-cprow{display:flex;gap:6px;align-items:stretch}
+.wo-insx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.wo-insx .w{grid-column:1/-1}
+.wo-insx input{width:100%;min-width:0}
+.wo-insx label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
 .wo-wk{display:flex;gap:6px;align-items:center;max-width:240px}.wo-wk>input{flex:1;min-width:0}
 .wo-wk-cal{position:relative;flex:0 0 36px;height:36px;border-radius:8px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e4ff1a' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center/20px 20px no-repeat}
 .wo-wk-cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
@@ -2269,6 +2286,7 @@ async function _woLoadLocal(){
     if(JOBS.map(_woSanitize).some(Boolean)) _woSaveLocal();
   }catch(e){ JOBS=[]; toast('作業指示を読み込めませんでした',6000); }
   await _shLoadLocal();
+  setTimeout(()=>{ _woThumbFill().catch(()=>{}); },20000);   // 12/11：共有の作業指示が届いてから、小さい写真の無い車だけ作る
 }
 function _ydSaveLocal(){ _lsSet('wo-yard',JSON.stringify(YARD)); }
 function _ydRenameKeys(y){ for(const f of ['lpos','pmemo']){ const o=y[f]; if(!o) continue; for(const i of [1,2]){ const a='返却レンタカー'+i, b='回送レンタカー'+i; if(a in o&&!(b in o)){ o[b]=o[a]; delete o[a]; } } } return y; }
@@ -2898,6 +2916,7 @@ async function woPhotosGet(id){
     if(!SEC.ok) return box; if(!SEC.key) return []; return await _dec(SEC.key,box); }catch(e){ return []; }
 }
 async function woPhotosPut(id,arr){
+  try{ _woThumbSync(_woJob(id),arr,true); }catch(e){}   // 12/11：1枚目の小さい写真（一覧・車の画面の上）
   try{ const v=!SEC.ok?arr:(SEC.key?await _enc(SEC.key,arr):null); if(v==null) return false;
     if(arr.length) await _woIdbReq('readwrite',s=>s.put(v,id)); else await _woIdbReq('readwrite',s=>s.delete(id)); return true;
   }catch(e){ console.warn(e); toast('写真を保存できませんでした（端末の空き容量を確認してください）',6000); return false; }
@@ -3407,7 +3426,7 @@ async function _woSlipPages(blob,isImg){
 function _woRotCanvas(src,rot){ if(!rot) return src; const c=document.createElement('canvas'), q=rot%180!==0; c.width=q?src.height:src.width; c.height=q?src.width:src.height;
   const x=c.getContext('2d'); x.translate(c.width/2,c.height/2); x.rotate(rot*Math.PI/180); x.drawImage(src,-src.width/2,-src.height/2); return c; }
 async function _woSlipAI(j,f,blob,opt){
-  opt=opt||{}; const T=opt.act==='ins'?{h:'📄 ご連絡カードを AI で読む',box:'お問い合わせ先を囲む',lead:'① <b>「お問い合わせ先を囲む」</b>で、保険会社の担当者・部署・TEL・FAX の所だけを四角く囲みます。お客さまのお名前・登録番号の所は囲みません。'}:{h:'📋 AI で伝票を読む',box:'部品の所を囲む',lead:'① <b>「部品の所を囲む」</b>で、部品の一覧（品番・品名・数・単価・納期）の所だけを四角く囲みます。お客様のお名前の所は囲みません。'};
+  opt=opt||{}; const T=opt.act==='ins'?{h:'📄 連絡カードを AI で読む',box:'読む所を囲む',lead:'① <b>「読む所を囲む」</b>で、保険会社の担当者・TEL・FAX、事故日・保険の種類・免責・代車特約が入る所を四角く囲みます（カード全体でもかまいません）。'}:{h:'📋 AI で伝票を読む',box:'部品の所を囲む',lead:'① <b>「部品の所を囲む」</b>で、部品の一覧（品番・品名・数・単価・納期）の所だけを四角く囲みます。お客様のお名前の所は囲みません。'};
   _busy('伝票を開いています…'); let pages=[];
   try{ pages=await _woSlipPages(blob,_woFileIsImg(f&&f.name)); }catch(e){ _busy(null); toast('開けませんでした：'+(e&&e.message||e),7000); return; }
   _busy(null); if(!pages.length){ toast('伝票を開けませんでした',5000); return; }
@@ -4250,7 +4269,7 @@ function woInsHtml(j){
     const a=x.aj?(ajs.find(y=>y.n===x.aj)||{n:x.aj,dept:x.dept,tel:x.tel,fax:x.fax,mail:x.mail}):null;
     const tel=a&&(a.tel||x.tel), fax=a&&(a.fax||x.fax), mail=a&&(a.mail||x.mail), dept=a&&(a.dept||x.dept);
     return `<div class="field span2 wo-ins"><label>🏢 ${esc(k)}の保険会社<button type="button" class="wo-mini" onclick="woMemoOpen('ins')">✏️ 一覧を直す・消す</button></label>
-      <div class="wo-pkrow">${_woPk('co:'+k,x.co?esc(x.co):'保険会社を選ぶ',`<div class="check-group">${_insDir().map((c,i)=>`<button type="button" class="selbtn${x.co===c.n?' on':''}" onclick="_woPkDone('co:'+${ka});woInsCo(${ka},${i})">${esc(c.n)}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('co:'+${ka});woInsCoNew(${ka})">＋ 新しい保険会社</button></div>`,x.co&&!co?esc(x.co)+'（一覧から外した会社）':'')}<button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()">📠 FAXの写真から読み取る</button><input type="file" accept="image/*" hidden onchange="woInsFax(${ka},this)"><button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()" title="保険会社のご連絡カード（PDF・写真）を AI で読む">📄 ご連絡カードを AI で読む</button><input type="file" accept="application/pdf,image/*" hidden onchange="woInsCard(${ka},this)"></div>
+      <div class="wo-pkrow">${_woPk('co:'+k,x.co?esc(x.co):'保険会社を選ぶ',`<div class="check-group">${_insDir().map((c,i)=>`<button type="button" class="selbtn${x.co===c.n?' on':''}" onclick="_woPkDone('co:'+${ka});woInsCo(${ka},${i})">${esc(c.n)}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('co:'+${ka});woInsCoNew(${ka})">＋ 新しい保険会社</button></div>`,x.co&&!co?esc(x.co)+'（一覧から外した会社）':'')}<button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()">📠 FAXの写真から読み取る</button><input type="file" accept="image/*" hidden onchange="woInsFax(${ka},this)"><button type="button" class="selbtn wo-ins-add" onclick="this.nextElementSibling.click()" title="保険会社の連絡カード（PDF・写真）を AI で読む（お問い合わせ先・事故日・保険の種類・免責・代車特約）">📄 連絡カードを AI で読む</button><input type="file" accept="application/pdf,image/*" hidden onchange="woInsCard(${ka},this)"></div>
       ${x.co?`<label style="margin-top:8px">👤 アジャスター（AJ）　<small style="font-weight:400">${esc(x.co)}</small></label>
       <div class="wo-pkrow">${_woPk('aj:'+k,a?esc(a.n)+(dept?`<small class="wo-pk-sub">${esc(dept)}</small>`:''):'アジャスターを選ぶ',`<div class="check-group">${ajs.map((y,i)=>`<button type="button" class="selbtn${x.aj===y.n?' on':''}" onclick="_woPkDone('aj:'+${ka});woInsAj(${ka},${i})">${esc(y.n)}${y.dept?`<small style="display:block;font-weight:500;font-size:11px;opacity:.8">${esc(y.dept)}</small>`:''}</button>`).join('')}<button type="button" class="selbtn wo-ins-add" onclick="_woPkDone('aj:'+${ka});woInsAjForm(${ka},-1)">＋ 新しいアジャスター</button>${co?`<button type="button" class="selbtn" onclick="woInsCoEdit(${ka})" title="保険会社の名前を直す・一覧から外す">✏️ 保険会社を直す</button>`:''}</div>`)}${a?`<button type="button" class="selbtn wo-ins-met${x.met?' on':''}" onclick="woInsMet(${ka})" title="AJ と打ち合わせが済んだら押す（もう一度押すと消える）">${x.met?'✅ 打ち合わせ済み':'🤝 打ち合わせ済みにする'}</button>`:''}</div>`:''}
       ${a?`<div class="wo-ins-card"><div class="wo-ins-nm">${esc(x.co)}${dept?`　<span class="wo-ins-dp">${esc(dept)}</span>${_woCp(dept)}`:''}　AJ <b>${esc(a.n)}</b>${_woCp(a.n)}</div>
@@ -4264,8 +4283,14 @@ function woInsHtml(j){
         <div class="wo-ins-ct">${dk.tel?`<span><a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>${_woCp(dk.tel)}</span>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}${_woCp(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
         <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}
       <label style="margin-top:10px">📋 事案番号</label><div class="wo-cprow"><input value="${esc(x.caseNo||'')}" placeholder="例：1234567890-101" oninput="woInsNo(${ka},this.value)"><button type="button" class="wo-cp big" title="コピー" aria-label="事案番号をコピー" onclick="woCopy(this.previousElementSibling.value)">${WO_CP_ICON}</button></div>`; })():''}
+      <div class="wo-insx">   <!-- 12/11：事故日・免責・代車特約（連絡カードの AI でも入る） -->
+        <div><label>📅 事故日</label><input type="date" value="${esc(x.accDate||'')}" onchange="woInsX(${ka},'accDate',this.value)"></div>
+        <div><label>💴 免責</label><input value="${esc(x.menseki||'')}" placeholder="例：5万円" oninput="woInsX(${ka},'menseki',this.value)"></div>
+        <div class="w"><label>🚗 代車特約</label><input value="${esc(x.daisha||'')}" placeholder="例：あり 日額5,000円 30日まで" oninput="woInsX(${ka},'daisha',this.value)"></div>
+      </div>
     </div>`; }).join('');
 }
+function woInsX(k,f,v){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); v=String(v||'').trim().slice(0,f==='daisha'?60:30); if(v) x[f]=v; else delete x[f]; woTouch(j,f==='accDate'); }
 // 12/9：コピーのボタン（AJ・担当窓口の名前・部署・TEL・FAX、事案番号）
 const WO_CP_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
 function _woCp(t){ t=String(t||'').trim(); return t?`<button type="button" class="wo-cp" title="コピー" aria-label="${esc(t)} をコピー" data-t="${esc(t)}" onclick="woCopy(this.dataset.t)">${WO_CP_ICON}</button>`:''; }
@@ -4431,7 +4456,7 @@ async function woInsFax(k,input){
   if(!r||!(r.co||r.aj||r.tel||r.fax)){ toast('読み取れませんでした。FAX全体がまっすぐ、明るく写るように撮ってください',6000); return; }
   return _woInsFill(k,id,r,S,'FAXから読み取りました');
 }
-// 読み取った保険会社・AJ・担当窓口を、確かめて直してから入れる（FAX の写真・ご連絡カードの AI と同じ画面）
+// 読み取った保険会社・AJ・担当窓口を、確かめて直してから入れる（FAX の写真・連絡カードの AI と同じ画面）
 async function _woInsFill(k,id,r,S,ttl){
   const ex=_insDir().find(c=>c.n===r.co||(S.faxInsName(c.n)&&S.faxInsName(c.n)===r.co));
   const faxCoSame=n=>n===r.co||S.faxInsName(n)===r.co;   // 保存する会社が FAXの会社と同じか（窓口の部署も覚える）
@@ -4445,10 +4470,13 @@ async function _woInsFill(k,id,r,S,ttl){
   const f2=await _insForm(`${ttl}（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
     {l:'保険会社',v:co0,p:'例：東京海上日動',o:[...new Set([co0,..._insDir().map(c=>c.n)].filter(Boolean))]},{l:'アジャスター（AJ）の名前',v:r.aj,p:'例：山田',o:ajO},{l:'部署名',v:r.dept,p:'例：神戸損害サービス第一課',o:dpO},
     {l:'AJのTEL',v:r.tel,t:'tel',m:'tel'},{l:'AJのFAX',v:r.fax,t:'tel',m:'tel'},
-    {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'},{l:'📋 事案番号',v:r.caseNo||(((JOBS.find(o=>o.id===id)||{}).ins||{})[k]||{}).caseNo||''}],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
+    {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',p:'例：神戸自動車営業課',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'},{l:'📋 事案番号',v:r.caseNo||(((JOBS.find(o=>o.id===id)||{}).ins||{})[k]||{}).caseNo||''},
+    ...(r.card?[{l:'🛡 保険の種類（入れる所）',v:r.kind||k,o:WO_PAY.filter(p=>/保険/.test(p))},{l:'📅 事故日',v:r.acc||'',t:'date'},{l:'💴 免責',v:r.men||'',p:'例：5万円・0円・なし'},{l:'🚗 代車特約',v:r.dai||'',p:'例：あり 日額5,000円 30日まで・なし'}]:[])],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
   if(!f2) return;
-  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax,cno]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
+  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax,cno,kd,acc,men,dai]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
   const j=JOBS.find(x=>x.id===id); if(!j) return;
+  // 12/11：連絡カードの「保険の種類」が今の欄と違うときは、その種類の欄へ入れる（お支払い区分に無ければ足す）
+  if(r.card&&kd&&kd!==k&&WO_PAY.includes(kd)&&/保険/.test(kd)){ const a=_woPays(j); if(!a.includes(kd)){ a.push(kd); j.pay=WO_PAY.filter(x=>a.includes(x)).concat(a.filter(x=>!WO_PAY.includes(x))).join('・'); } k=kd; }
   let c=_insCo(cn.slice(0,40)); if(!c){ c={n:cn.slice(0,40),aj:[]}; _insDir().push(c); }
   c.aj=Array.isArray(c.aj)?c.aj:[];
   const x=_woIns(j,k); x.co=c.n; delete x.aj; delete x.dept; delete x.tel; delete x.fax; delete x.mail;
@@ -4460,10 +4488,11 @@ async function _woInsFill(k,id,r,S,ttl){
     if(d0) Object.assign(d0,{tel:dtel||d0.tel||'',fax:dfax||d0.fax||''}); else c.dk.push({n:dn,dept:ddept,tel:dtel,fax:dfax,mail:''});
     const y=c.dk.find(z=>(z.dept||'')===ddept&&(z.n||'')===dn); x.desk={n:y.n||'',dept:y.dept||'',tel:y.tel||'',fax:y.fax||'',mail:y.mail||''}; _insDkDeptAdd(c,ddept); }
   if(cno&&cno.trim()) x.caseNo=cno.trim().slice(0,40);   // 12/9：事案番号（空なら今のまま）
+  if(r.card){ if(/^\d{4}-\d{2}-\d{2}$/.test(acc||'')) x.accDate=acc; if(men) x.menseki=men.slice(0,30); if(dai) x.daisha=dai.slice(0,60); }   // 12/11：事故日・免責・代車特約（空なら今のまま）
   _insSave(); woTouch(j,true); if(_woCurJob()===j) woRenderDetail();
   toast(`${k}：${c.n}${n?'　AJ '+n:''}${ddept||dn?'　窓口 '+(ddept||dn):''} を入れました`,4000);
 }
-// ── 12/9：保険会社の「ご連絡カード」（PDF・写真）を AI で読む（声の通訳の Apps Script 経由・Claude Sonnet 5.5）──
+// ── 12/9：保険会社の「連絡カード」（PDF・写真）を AI で読む（声の通訳の Apps Script 経由・Claude Sonnet 5.5）。12/11：事故日・保険の種類・免責・代車特約も ──
 //  ・お問い合わせ先の所だけを囲み、お客さまのお名前などは囲まない・黒く塗ってから送る。読んだ結果は FAX と同じ確認の画面で直してから入れる
 async function woInsCard(k,input){
   const f=input.files&&input.files[0]; input.value=''; if(!f) return;
@@ -4471,15 +4500,16 @@ async function woInsCard(k,input){
   if(!_woVtUrl()){ toast('AI で読むには、声の通訳の設定が要ります（設定タブの「話して操作」）',8000); return; }
   const isPdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||'');
   if(!isPdf&&!/^image\//.test(f.type||'')){ toast('PDF か写真を選んでください',5000); return; }
-  _woSlipAI(_woCurJob(),{name:f.name||(isPdf?'ご連絡カード.pdf':'ご連絡カード.jpg')},f,{act:'ins',done:async r=>{
+  _woSlipAI(_woCurJob(),{name:f.name||(isPdf?'連絡カード.pdf':'連絡カード.jpg')},f,{act:'ins',done:async r=>{
     const j=JOBS.find(x=>x.id===id); if(!j){ return; } if(_woCurJob()!==j){ toast('ほかの車を開いたので、入れるのをやめました',5000); return; }
     let S=null; try{ S=await _woSR(); }catch(e){}
     const a=r.aj||{}, d=r.desk||{};
     let co=r.co||''; const hit=_insDir().find(c=>c.n&&co&&(co.includes(c.n)||(S&&S.faxInsName&&S.faxInsName(c.n)&&S.faxInsName(c.n)===S.faxInsName(co))));
     if(hit) co=hit.n; else if(S&&S.faxInsName&&S.faxInsName(co)) co=S.faxInsName(co);
-    const R={co,caseNo:r.caseNo||'',aj:a.n||'',dept:a.dept||'',tel:a.tel||'',fax:a.fax||'',desk:{dept:d.dept||'',n:d.n||'',tel:d.tel||'',fax:d.fax||''}};
-    if(!(R.co||R.aj||R.tel||R.desk.dept)){ toast('AI はお問い合わせ先を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); return; }
-    _woInsFill(k,id,R,S||{faxInsName:()=>''},'ご連絡カードから AI で読みました');
+    const R={co,caseNo:r.caseNo||'',aj:a.n||'',dept:a.dept||'',tel:a.tel||'',fax:a.fax||'',desk:{dept:d.dept||'',n:d.n||'',tel:d.tel||'',fax:d.fax||''},
+      card:true,kind:r.kind==='車両'?'車両保険':r.kind==='対物'?'対物保険':'',acc:/^\d{4}-\d{2}-\d{2}$/.test(r.acc||'')?r.acc:'',men:r.men||'',dai:r.dai||''};   // 12/11：事故日・保険の種類・免責・代車特約
+    if(!(R.co||R.aj||R.tel||R.desk.dept||R.acc||R.men||R.dai)){ toast('AI は読む所を見つけられませんでした。囲む所を確かめて、もう一度ためしてください',7000); return; }
+    _woInsFill(k,id,R,S||{faxInsName:()=>''},'連絡カードから AI で読みました');
   }});
 }
 // 協定は、お支払い区分で保険（車両保険・対物保険）を選んだときだけ
@@ -5249,7 +5279,8 @@ function _woRenderList(){
     else if(WO_SORT==='step'){ const g=_woPos(j).g; if(g!==lastGrp){ lastGrp=g; const nn=rows.filter(x=>_woPos(x).g===g).length; head=`<div class="wo-grp wo-grp-step" style="--sc:${j.archived?'var(--border)':woColor(j)}">${esc(g)}<b>${nn}台</b></div>`; } }
     else if(WO_SORT==='std'&&WO_FILTER!=='archived'){ const g=_woGrpName(j); if(g!==lastGrp){ lastGrp=g; head=`<div class="wo-grp">${esc(g)}</div>`; } }
     else if(WO_SORT==='sheet'&&WO_FILTER!=='archived'){ const ps=_woSheetPos(j); const g=ps?(ps.tab||'入出庫管理表'):'入出庫管理表にない車'; if(g!==lastGrp){ lastGrp=g; head=`<div class="wo-grp">${esc(g)}</div>`; } }
-    return head+`<div class="wo-card${j.id===WO_CUR?' cur':''}" data-id="${j.id}" style="--sc:${j.archived?'var(--border)':woColor(j)}" onclick="woOpen('${j.id}')">${canDrag?`<button type="button" class="wo-drag" title="ドラッグで並べ替え" aria-label="並べ替え" onclick="event.stopPropagation()">⠿</button>`:''}
+    const th=j.thumb&&/^data:image\/jpeg;base64,/.test(j.thumb.d||'')?j.thumb.d:'';   // 12/11：1枚目の写真
+    return head+`<div class="wo-card${j.id===WO_CUR?' cur':''}${th?' th':''}" data-id="${j.id}" style="--sc:${j.archived?'var(--border)':woColor(j)}" onclick="woOpen('${j.id}')">${canDrag?`<button type="button" class="wo-drag" title="ドラッグで並べ替え" aria-label="並べ替え" onclick="event.stopPropagation()">⠿</button>`:''}${th?`<img class="wo-th" src="${th}" alt="" loading="lazy" decoding="async">`:''}
       <div class="pl ${_woPlSize(j.car||j.plate||'（未入力）')}">${esc(j.car||j.plate||'（未入力）')}${_woSheetName(j)?`<span class="wo-nm">${esc(_woSheetName(j))}</span>`:''}${j.sameDay&&!j.archived&&j.inDate===_woToday()?'<span class="wo-tag sameday">当日入庫</span>':''}${_woKensaOn(j)?'<span class="wo-tag kensa">🏛 検査中</span>':''}${!j.archived&&_woDupOf(j)?'<span class="wo-tag dup">重複？</span>':''}${woIsBefore(j)?`<span class="wo-tag inwait">入庫前${j.inDate?' '+_woMD(j.inDate):''}</span>`:j.inChecked===false&&!j.archived&&!j.partsOnly?'<span class="wo-tag inwait">入庫待ち</span>':''}${_woPartsTag(j)}${_woEstTag(j)}${_woPhSentTag(j)}${WO_FILTER==='pre'?_woStTags(j):''}${(j.outsrc||[]).map(x=>`<span class="wo-tag" style="background:${_woOutColor(x)};color:#111">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join('')}${j.glassVendor||_woHasGlass(j)?'<span class="wo-tag ext">ガラス</span>':''}${j.coating?'<span class="wo-tag coat">コーティング</span>':''}${due?`<span class="wo-tag ${due}">${due==='late'?'納期遅れ':'本日納車'}</span>`:''}</div>
       <div class="rt"><span class="wo-due${j.dueDate?'':' none'}">${j.dueDate?'納車 '+_woMD(j.dueDate):'納車日未定'}</span>${j.outDate?`<br><small class="wo-outd">出庫予定日 ${_woMD(j.outDate)}</small>`:''}</div>
       <div class="sub">${j.car&&j.plate?`<span class="wo-plate">${esc(j.plate)}</span>`:''}${j.color?`${j.car&&j.plate?' ／ ':''}カラー ${esc(j.color)}`:''}${!(j.car&&j.plate)&&!j.color?'—':''}</div>
@@ -5334,7 +5365,7 @@ function _woRenderDetail(box){
     <div class="wo-scan wo-readbox"><div class="wo-sub" style="flex:1 1 100%;margin:0">🔍 写真から車両データを読む <span>（読んだ内容は「🚗 車両」に入ります・写真は保存しません）</span></div><button type="button" class="btn" onclick="woReadQR()">📷 車検証QRを読む</button><button type="button" class="btn" onclick="document.getElementById('wo-lbl-in').click()">🏷 コーションプレートからカラー番号</button><label class="btn" style="cursor:pointer">🚗 メーターから読む<input type="file" accept="image/*" hidden onchange="woReadOdo(this)"></label><input type="file" id="wo-qr-in" accept="image/*" hidden onchange="woReadQRFile(this)"><div class="wo-shk-drop" role="button" tabindex="0" onclick="document.getElementById('wo-qr-in').click()">🪪 <b>車検証の写真をここにドロップ</b><small>（タップ・クリックで写真を選ぶ）QRコードを読んで、車台番号・型式指定番号などを入れます。写真は保存しません</small></div><input type="file" id="wo-lbl-in" accept="image/*" hidden onchange="woReadLabel(this)"></div>`;
   box.innerHTML=`
   <div class="wo-head">
-    <div><div class="big">${esc(j.car||j.plate||'（未入力）')}</div><div class="meta wo-plate-d">${esc(j.car?j.plate||'':'')}</div></div>
+    <div class="wo-hl"><div id="wo-hph" class="${_woHeadPhHtml(j)?'on':''}">${_woHeadPhHtml(j)}</div><div><div class="big">${esc(j.car||j.plate||'（未入力）')}</div><div class="meta wo-plate-d">${esc(j.car?j.plate||'':'')}</div></div></div>
     <span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)};font-size:13px;padding:4px 12px">${j.archived?'納車済':n?'次の工程：'+esc(n.n):'全工程 完了'}</span>
   </div>
   ${_woAskHtml(j)}
@@ -5592,9 +5623,38 @@ function _woPhNumber(j,arr){ if(!j||!Array.isArray(arr)||!arr.length) return; j.
   const old=j.phSeq==null;   // 前の版で撮った写真だけの作業指示：今の並び順の番号のまま覚える
   arr.forEach((p,i)=>{ if(!p||!p.pid||j.phNo[p.pid]) return; let n=old&&!used.has(i+1)?i+1:mx+1; j.phNo[p.pid]=n; used.add(n); if(n>mx) mx=n; ch=true; });
   if(ch||j.phSeq==null||+j.phSeq<mx){ j.phSeq=mx; woTouch(j,true); } }
+// ── 12/11：1枚目の写真を、車の画面の上と左の一覧のカードに出す ──
+//  ・1枚目＝番号のいちばん小さい写真（1番を消したら、次の番号の写真）
+//  ・一覧用の小さい写真（176×132・約5KB）を作業指示に持たせる（j.thumb={p:写真のid,d:画像}）。写真を持っていない端末でも出る
+//  ・写真が変わったとき（撮る・消す・ほかの端末から届く）と、写真を開いたときに作り直す。1枚目が同じなら作り直さない
+function _woPhFirst(j,arr){ let b=null,bn=Infinity; (Array.isArray(arr)?arr:[]).forEach((p,i)=>{ if(!p||!p.d||!/^data:image\//.test(p.d)) return; const n=_woPhN(j,p,i); if(n<bn){ bn=n; b=p; } }); return b; }
+function _woThumbMake(d){ return new Promise((res,rej)=>{ const im=new Image(); im.onload=()=>{ try{ const W=176,H=132,c=document.createElement('canvas'); c.width=W; c.height=H; const x=c.getContext('2d'), r=Math.max(W/im.width,H/im.height), w=im.width*r, h=im.height*r; x.drawImage(im,(W-w)/2,(H-h)/2,w,h); res(c.toDataURL('image/jpeg',0.62)); }catch(e){ rej(e); } }; im.onerror=rej; im.src=d; }); }
+const _WO_THB={};
+async function _woThumbSync(j,arr,canClear){
+  if(!j||j.deleted||!Array.isArray(arr)) return; const f=_woPhFirst(j,arr);
+  if(!f){ if(canClear&&!arr.length&&j.thumb){ delete j.thumb; woTouch(j,true); _woThumbPaint(j); } return; }
+  if(!f.pid||(j.thumb&&j.thumb.p===f.pid)||_WO_THB[j.id]===f.pid) return;
+  _WO_THB[j.id]=f.pid;
+  try{ const d=await _woThumbMake(f.d); if(_WO_THB[j.id]!==f.pid) return; const cur=_woJob(j.id)||j; cur.thumb={p:f.pid,d}; woTouch(cur,true); _woThumbPaint(cur); }
+  catch(e){ console.warn('小さい写真',e); } finally{ if(_WO_THB[j.id]===f.pid) delete _WO_THB[j.id]; }
+}
+function _woThumbPaint(j){ try{ woRenderList(); }catch(e){} if(j&&WO_CUR===j.id) _woHeadPhPaint(); }
+// 車の画面の上の写真（写真を読み込んだ後は元の写真、まだなら小さい写真）
+function _woHeadPhHtml(j){ if(!j) return '';
+  const f=WO_PHOTOS_FOR===j.id?_woPhFirst(j,WO_PHOTOS):null, d=f?f.d:(j.thumb&&j.thumb.d);
+  return d?`<button type="button" class="wo-hph" onclick="woHeadPhOpen()" title="写真を大きく見る"><img src="${d}" alt="1枚目の写真"></button>`:''; }
+function _woHeadPhPaint(){ const el=document.getElementById('wo-hph'); if(!el) return; const h=_woHeadPhHtml(_woCurJob()); if(el.innerHTML!==h) el.innerHTML=h; el.classList.toggle('on',!!h); }
+function woHeadPhOpen(){ const j=_woCurJob(); if(!j) return; const f=WO_PHOTOS_FOR===j.id?_woPhFirst(j,WO_PHOTOS):null; const i=f?WO_PHOTOS.indexOf(f):-1;
+  if(i>=0) woPhotoView(i); else { const g=document.getElementById('wo-ph'); if(g) g.scrollIntoView({behavior:'smooth',block:'center'}); } }
+// 前から写真がある作業指示：この端末に写真があれば、小さい写真を作る（開いた日に1回・順番に）
+async function _woThumbFill(){
+  if(_woThumbFill.done) return; _woThumbFill.done=true;
+  for(const j of JOBS.filter(x=>!x.thumb&&!x.deleted).slice(0,80)){ try{ const arr=_woPhDrop(j.id,await woPhotosGet(j.id)); if(arr.length) await _woThumbSync(j,arr); }catch(e){} await new Promise(r=>setTimeout(r,150)); }
+}
 function woRenderPhotos(){
   const g=document.getElementById('wo-ph'); if(!g) return;
   try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id) _woPhNumber(jn,WO_PHOTOS); }catch(e){}
+  try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id){ _woThumbSync(jn,WO_PHOTOS); _woHeadPhPaint(); } }catch(e){}
   const _j=_woCurJob(); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><input value="${esc(p.tag||'')}" placeholder="${_woPhN(_j,p,i)}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
   g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=WO_PHOTOS.map((p,i)=>[p,i]).filter(([p])=>_woPhStgOf(_j,p)===x.k); return L.length?`<div class="wo-ph-gh" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
