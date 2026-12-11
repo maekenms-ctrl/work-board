@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="53c13899ca">
+<meta name="ark-ver" content="4d65e4b481">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -477,8 +477,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-hph img{display:block;width:100%;height:100%;object-fit:cover;}
 @media (max-width:700px){ .wo-hph{width:128px;} .wo-hl{gap:10px;} }
 .wo-card.th{grid-template-columns:auto minmax(0,1fr) auto;}
-.wo-card .wo-th{grid-row:span 2;align-self:center;width:84px;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:7px;border:1px solid var(--border);background:var(--surface3);}
+.wo-card .wo-th{align-self:center;width:84px;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:7px;border:1px solid var(--border);background:var(--surface3);}
 .wo-card.th>*:not(.pl):not(.sub):not(.rt):not(.wo-th):not(.wo-drag){grid-column:1/-1;}
+.wo-card.th>.sub:not(.ln){grid-column:1/3;}   /* 12/11：登録番号は写真の下から（左いっぱい）にして、全部見えるように */
 @media (max-width:700px){ .wo-card .wo-th{width:68px;} }
 #wo-list{container-type:inline-size;}   /* 一覧の幅に合わせて写真の大きさを変える（狭いときは車種・番号を優先して出さない） */
 @container (max-width:380px){ .wo-card .wo-th{width:60px;} }
