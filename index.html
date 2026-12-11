@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="6bca0fa0ab">
+<meta name="ark-ver" content="cdd29c3092">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -4480,7 +4480,13 @@ async function woInsFax(k,input){
 }
 // 読み取った保険会社・AJ・担当窓口を、確かめて直してから入れる（FAX の写真・連絡カードの AI と同じ画面）
 // 12/11：部署名は「サービスセンター」→「ＳＣ」・「サービス」→「Ｓ」と短くする（ほかのシステムの枠が10文字まで）
-function _insAbbr(s){ return String(s||'').replace(/サービスセンター/g,'ＳＣ').replace(/サービス/g,'Ｓ'); }
+//  「第一課」「2課」は「課」を取って数字だけ（１・２）。数字は全角（１２３４）にする
+function _insAbbr(s){
+  const K={'一':1,'二':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+  const kn=t=>{ if(/^[0-9０-９]+$/.test(t)) return t; let v=0,c=0; for(const ch of t){ if(ch==='十'){ v+=(c||1)*10; c=0; } else c=K[ch]||0; } return String(v+c); };
+  return String(s||'').replace(/サービスセンター/g,'ＳＣ').replace(/サービス/g,'Ｓ')
+    .replace(/第?([一二三四五六七八九十]+|[0-9０-９]+)課/g,(m,t)=>kn(t))
+    .replace(/[0-9]/g,d=>String.fromCharCode(d.charCodeAt(0)+0xFEE0)); }
 async function _woInsFill(k,id,r,S,ttl){
   r=Object.assign({},r,{dept:_insAbbr(r.dept)}); if(r.desk) r.desk=Object.assign({},r.desk,{dept:_insAbbr(r.desk.dept)});
   const ex=_insDir().find(c=>c.n===r.co||(S.faxInsName(c.n)&&S.faxInsName(c.n)===r.co));
