@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="4d65e4b481">
+<meta name="ark-ver" content="af57dd7503">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -479,7 +479,9 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-card.th{grid-template-columns:auto minmax(0,1fr) auto;}
 .wo-card .wo-th{align-self:center;width:84px;aspect-ratio:4/3;height:auto;object-fit:cover;border-radius:7px;border:1px solid var(--border);background:var(--surface3);}
 .wo-card.th>*:not(.pl):not(.sub):not(.rt):not(.wo-th):not(.wo-drag){grid-column:1/-1;}
-.wo-card.th>.sub:not(.ln){grid-column:1/3;}   /* 12/11：登録番号は写真の下から（左いっぱい）にして、全部見えるように */
+.wo-card.th>.sub:not(.ln){grid-column:1/3;}
+.wo-card>.sub:not(.ln){white-space:normal;}   /* 12/11：番号の横に入らないときは、カラーを次の行に出す（切らない） */
+.wo-card .wo-colr{white-space:nowrap;}   /* 12/11：登録番号は写真の下から（左いっぱい）にして、全部見えるように */
 @media (max-width:700px){ .wo-card .wo-th{width:68px;} }
 #wo-list{container-type:inline-size;}   /* 一覧の幅に合わせて写真の大きさを変える（狭いときは車種・番号を優先して出さない） */
 @container (max-width:380px){ .wo-card .wo-th{width:60px;} }
@@ -5288,7 +5290,7 @@ function _woRenderList(){
     return head+`<div class="wo-card${j.id===WO_CUR?' cur':''}${th?' th':''}" data-id="${j.id}" style="--sc:${j.archived?'var(--border)':woColor(j)}" onclick="woOpen('${j.id}')">${canDrag?`<button type="button" class="wo-drag" title="ドラッグで並べ替え" aria-label="並べ替え" onclick="event.stopPropagation()">⠿</button>`:''}${th?`<img class="wo-th" src="${th}" alt="" loading="lazy" decoding="async">`:''}
       <div class="pl ${_woPlSize(j.car||j.plate||'（未入力）')}">${esc(j.car||j.plate||'（未入力）')}${_woSheetName(j)?`<span class="wo-nm">${esc(_woSheetName(j))}</span>`:''}${j.sameDay&&!j.archived&&j.inDate===_woToday()?'<span class="wo-tag sameday">当日入庫</span>':''}${_woKensaOn(j)?'<span class="wo-tag kensa">🏛 検査中</span>':''}${!j.archived&&_woDupOf(j)?'<span class="wo-tag dup">重複？</span>':''}${woIsBefore(j)?`<span class="wo-tag inwait">入庫前${j.inDate?' '+_woMD(j.inDate):''}</span>`:j.inChecked===false&&!j.archived&&!j.partsOnly?'<span class="wo-tag inwait">入庫待ち</span>':''}${_woPartsTag(j)}${_woEstTag(j)}${_woPhSentTag(j)}${WO_FILTER==='pre'?_woStTags(j):''}${(j.outsrc||[]).map(x=>`<span class="wo-tag" style="background:${_woOutColor(x)};color:#111">${esc(x==='その他'?(j.outsrcOther||'その他'):x)}</span>`).join('')}${j.glassVendor||_woHasGlass(j)?'<span class="wo-tag ext">ガラス</span>':''}${j.coating?'<span class="wo-tag coat">コーティング</span>':''}${due?`<span class="wo-tag ${due}">${due==='late'?'納期遅れ':'本日納車'}</span>`:''}</div>
       <div class="rt"><span class="wo-due${j.dueDate?'':' none'}">${j.dueDate?'納車 '+_woMD(j.dueDate):'納車日未定'}</span>${j.outDate?`<br><small class="wo-outd">出庫予定日 ${_woMD(j.outDate)}</small>`:''}</div>
-      <div class="sub">${j.car&&j.plate?`<span class="wo-plate">${esc(j.plate)}</span>`:''}${j.color?`${j.car&&j.plate?' ／ ':''}カラー ${esc(j.color)}`:''}${!(j.car&&j.plate)&&!j.color?'—':''}</div>
+      <div class="sub">${j.car&&j.plate?`<span class="wo-plate">${esc(j.plate)}</span>`:''}${j.color?`<span class="wo-colr">${j.car&&j.plate?' ／ ':''}カラー ${esc(j.color)}</span>`:''}${!(j.car&&j.plate)&&!j.color?'—':''}</div>
       <div class="rt"><span class="wo-chip" style="--sc:${j.archived?'var(--surface3)':woColor(j)}${!j.archived&&woColor(j)===WO_SHAKEN_COLOR?';color:#fff':''}">${esc(woLabel(j))}${n&&n.who?' · '+esc(n.who):''}</span></div>
       ${_woAskHtml(j,1)}${j.inChecked===false&&!j.archived&&!j.partsOnly?`<button type="button" class="wo-cin${j.inDate&&j.inDate<=_woToday()?' now':''}" onclick="woCardCheckIn(event,'${j.id}')">🚗 車が着いたら <b>入庫済にする</b></button>`:''}${_mQkHtml(j)}
       ${j.partsOnly?`<div class="sub ln">📍 部品単品</div>`:j.outWork?`<div class="sub ln">📍 外注作業${j.outWorkTo?'（'+esc(j.outWorkTo)+'）':''}</div>`:j.slot&&_woSlotName(j.slot)?`<div class="sub ln">📍 ${esc(_woSlotFull(j))}</div>`:''}
