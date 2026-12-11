@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="071a6dc70d">
+<meta name="ark-ver" content="6bca0fa0ab">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -4335,7 +4335,7 @@ async function woInsDkForm(k,i){
     ed?[{l:'一覧から外す',k:'del',c:'cf-yes'},{l:'キャンセル',k:'cancel'},{l:'保存',k:'ok',c:'btn-primary'}]:[{l:'キャンセル',k:'cancel'},{l:'追加して選ぶ',k:'ok',c:'btn-primary'}]);
   if(!r) return;
   if(r.k==='del'){ if(!await askConfirm(`担当窓口「${a.dept||a.n}」を一覧から外しますか？（今までの車の記録には残ります）`,'外す')) return; c.dk=c.dk.filter(y=>y!==a); _insSave(); woRenderDetail(); return; }
-  const [dept,n,tel,fax,mail]=r.v.map(v=>v.slice(0,60)); if(!dept&&!n){ toast('部署名か担当者の名前を入れてください'); return; }
+  const [dept,n,tel,fax,mail]=r.v.map((v,i)=>(i===0?_insAbbr(v):v).slice(0,60)); if(!dept&&!n){ toast('部署名か担当者の名前を入れてください'); return; }
   const nv={n,dept,tel,fax,mail};
   if(ed){ const od=a.dept||'', on=a.n||''; Object.assign(a,nv);
     JOBS.forEach(o=>{ if(!o.ins||o.archived) return; let ch=false; for(const kk in o.ins){ const y=o.ins[kk]; if(y&&y.co===c.n&&y.desk&&(y.desk.dept||'')===od&&(y.desk.n||'')===on){ y.desk={...nv}; ch=true; } } if(ch) woTouch(o,true); });   // 作業中の車の写しも直す
@@ -4390,7 +4390,7 @@ async function woInsAjForm(k,i){
     a?[{l:'一覧から外す',k:'del',c:'cf-yes'},{l:'キャンセル',k:'cancel'},{l:'保存',k:'ok',c:'btn-primary'}]:[{l:'キャンセル',k:'cancel'},{l:'追加して選ぶ',k:'ok',c:'btn-primary'}]);
   if(!r) return;
   if(r.k==='del'){ if(!await askConfirm(`アジャスター「${a.n}」を一覧から外しますか？（今までの車の記録には残ります）`,'外す')) return; c.aj=c.aj.filter(y=>y!==a); _insSave(); woRenderDetail(); return; }
-  const [n,dept,tel,fax,mail]=r.v.map(v=>v.slice(0,60)); if(!n){ toast('アジャスターの名前を入れてください'); return; }
+  const [n,dept,tel,fax,mail]=r.v.map((v,i)=>(i===1?_insAbbr(v):v).slice(0,60)); if(!n){ toast('アジャスターの名前を入れてください'); return; }
   if(a){ const old=a.n; Object.assign(a,{n,dept,tel,fax,mail});
     JOBS.forEach(o=>{ if(!o.ins||o.archived) return; let ch=false; for(const kk in o.ins){ const y=o.ins[kk]; if(y&&y.co===c.n&&y.aj===old){ Object.assign(y,{aj:n,dept,tel,fax,mail}); ch=true; } } if(ch) woTouch(o,true); });   // 作業中の車の写しも直す
   } else { const ex=c.aj.find(y=>y.n===n); if(ex) Object.assign(ex,{dept:dept||ex.dept,tel:tel||ex.tel,fax:fax||ex.fax,mail:mail||ex.mail}); else c.aj.push({n,dept,tel,fax,mail}); }
@@ -4446,7 +4446,7 @@ async function _woMemoAct(d){
   if(a==='co-del'&&c){ if(!await askConfirm(`「${c.n}」と、そのアジャスター・部署を一覧から外しますか？\n（今までの車の記録には残ります）`,'外す')) return; YARD.ins=L.filter(y=>y!==c); _woMemoDone(); return; }
   if((a==='aj-ed'||a==='aj-add')&&c){ c.aj=Array.isArray(c.aj)?c.aj:[]; const x=a==='aj-ed'?c.aj[+d.n]:null;
     const r=await _insForm(x?`アジャスターを直す（${c.n}）`:`アジャスターを追加（${c.n}）`,[{l:'アジャスター（AJ）の名前',v:x?x.n:''},{l:'部署名',v:x?x.dept:'',o:_insDepts(c)},{l:'TEL',v:x?x.tel:'',t:'tel',m:'tel'},{l:'FAX',v:x?x.fax:'',t:'tel',m:'tel'},{l:'メールアドレス',v:x?x.mail:'',t:'email',m:'email'}],[{l:'キャンセル',k:'cancel'},{l:'保存',k:'ok',c:'btn-primary'}]);
-    if(!r) return; const [n,dept,tel,fax,mail]=r.v.map(v=>v.slice(0,60)); if(!n){ toast('アジャスターの名前を入れてください'); return; }
+    if(!r) return; const [n,dept,tel,fax,mail]=r.v.map((v,i)=>(i===1?_insAbbr(v):v).slice(0,60)); if(!n){ toast('アジャスターの名前を入れてください'); return; }
     if(x){ const old=x.n; Object.assign(x,{n,dept,tel,fax,mail}); JOBS.forEach(o=>{ if(!o.ins||o.archived) return; let ch=false; for(const kk in o.ins){ const y=o.ins[kk]; if(y&&y.co===c.n&&y.aj===old){ Object.assign(y,{aj:n,dept,tel,fax,mail}); ch=true; } } if(ch) woTouch(o,true); }); }
     else if(!c.aj.some(y=>y.n===n)) c.aj.push({n,dept,tel,fax,mail}); else { toast('同じ名前のアジャスターがもういます'); return; }
     _insDeptAdd(c,dept); _woMemoDone(); return; }
@@ -4479,23 +4479,26 @@ async function woInsFax(k,input){
   return _woInsFill(k,id,r,S,'FAXから読み取りました');
 }
 // 読み取った保険会社・AJ・担当窓口を、確かめて直してから入れる（FAX の写真・連絡カードの AI と同じ画面）
+// 12/11：部署名は「サービスセンター」→「ＳＣ」・「サービス」→「Ｓ」と短くする（ほかのシステムの枠が10文字まで）
+function _insAbbr(s){ return String(s||'').replace(/サービスセンター/g,'ＳＣ').replace(/サービス/g,'Ｓ'); }
 async function _woInsFill(k,id,r,S,ttl){
+  r=Object.assign({},r,{dept:_insAbbr(r.dept)}); if(r.desk) r.desk=Object.assign({},r.desk,{dept:_insAbbr(r.desk.dept)});
   const ex=_insDir().find(c=>c.n===r.co||(S.faxInsName(c.n)&&S.faxInsName(c.n)===r.co));
   const faxCoSame=n=>n===r.co||S.faxInsName(n)===r.co;   // 保存する会社が FAXの会社と同じか（窓口の部署も覚える）
   const co0=ex?ex.n:r.co;
   // 選択肢：覚えている保険会社・その会社のAJ（押すと部署・TEL・FAXも入る）・部署。FAXの「窓口」の人と部署も出す
   const dk=r.desk||{}, ajO=(ex?ex.aj||[]:[]).map(y=>({l:y.n,set:{1:y.n,2:y.dept||'',3:y.tel||'',4:y.fax||''}}));
   if(r.aj&&!ajO.some(o=>o.l===r.aj)) ajO.unshift({l:r.aj+'（FAX）',set:{1:r.aj,2:r.dept,3:r.tel,4:r.fax}});
-  const dpO=[...new Set([r.dept,..._insDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
+  const dpO=[...new Set([r.dept,..._insDepts(ex)].map(d=>_insAbbr(d).trim()).filter(Boolean))];
   // 12/4：担当窓口（AJとは別）もFAXから一緒に読む。候補は窓口として覚えているものだけ
-  const dkO=(ex?ex.dk||[]:[]).map(y=>({l:(y.dept||y.n)+(y.dept&&y.n?' '+y.n:''),set:{5:y.dept||'',6:y.n||'',7:y.tel||'',8:y.fax||''}})), dkpO=[...new Set([dk.dept,..._insDkDepts(ex)].map(d=>String(d||'').trim()).filter(Boolean))];
+  const dkO=(ex?ex.dk||[]:[]).map(y=>({l:(y.dept||y.n)+(y.dept&&y.n?' '+y.n:''),set:{5:y.dept||'',6:y.n||'',7:y.tel||'',8:y.fax||''}})), dkpO=[...new Set([dk.dept,..._insDkDepts(ex)].map(d=>_insAbbr(d).trim()).filter(Boolean))];
   const f2=await _insForm(`${ttl}（${k}）　違うところは直してください`+(r.fixed&&r.fixed.length?`\n覚えている内容で直しました：${r.fixed.join('、')}`:''),[
     {l:'保険会社',v:co0,o:[...new Set([co0,..._insDir().map(c=>c.n)].filter(Boolean))]},{l:'アジャスター（AJ）の名前',v:r.aj,o:ajO},{l:'部署名',v:r.dept,o:dpO},
     {l:'AJのTEL',v:r.tel,t:'tel',m:'tel'},{l:'AJのFAX',v:r.fax,t:'tel',m:'tel'},
     {l:'☎️ 担当窓口の部署（入庫連絡など・AJとは別）',v:dk.dept||'',o:[...dkO,...dkpO.map(d=>({l:d,set:{5:d}}))]},{l:'担当窓口の担当者',v:dk.n||''},{l:'担当窓口のTEL',v:dk.tel||'',t:'tel',m:'tel'},{l:'担当窓口のFAX',v:dk.fax||'',t:'tel',m:'tel'},{l:'📋 事案番号',v:r.caseNo||(((JOBS.find(o=>o.id===id)||{}).ins||{})[k]||{}).caseNo||''},
     ...(r.card?[{l:'🛡 保険の種類（入れる所）',v:r.kind||k,o:WO_PAY.filter(p=>/保険/.test(p))},{l:'📅 事故日',v:r.acc||'',t:'date'},{l:'💴 免責',v:r.men||''},{l:'🚗 代車特約',v:r.dai||''}]:[])],[{l:'キャンセル',k:'cancel'},{l:'この内容で入れる',k:'ok',c:'btn-primary'}]);
   if(!f2) return;
-  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax,cno,kd,acc,men,dai]=f2.v.map(v=>v.slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
+  const [cn,n,dept,tel,fax,ddept,dn,dtel,dfax,cno,kd,acc,men,dai]=f2.v.map((v,i)=>(i===2||i===5?_insAbbr(v):v).slice(0,60)); if(!cn){ toast('保険会社の名前を入れてください'); return; }
   const j=JOBS.find(x=>x.id===id); if(!j) return;
   // 12/11：連絡カードの「保険の種類」が今の欄と違うときは、その種類の欄へ入れる（お支払い区分に無ければ足す）
   if(r.card&&kd&&kd!==k&&WO_PAY.includes(kd)&&/保険/.test(kd)){ const a=_woPays(j); if(!a.includes(kd)){ a.push(kd); j.pay=WO_PAY.filter(x=>a.includes(x)).concat(a.filter(x=>!WO_PAY.includes(x))).join('・'); } k=kd; }
