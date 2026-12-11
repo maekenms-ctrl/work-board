@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="af57dd7503">
+<meta name="ark-ver" content="380537d13b">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -564,10 +564,14 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-cp{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 5px;font-size:13px;line-height:1.4;border:1px solid var(--border,#475569);border-radius:6px;background:transparent;color:inherit;cursor:pointer;vertical-align:middle}.wo-cp:active{background:#e4ff1a;color:#111}
 .wo-cprow{display:flex;gap:6px;align-items:stretch}
-.wo-insx{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.wo-insxf{flex:1 1 320px!important;container-type:inline-size;}
+.wo-insx-k{font-size:12px;font-weight:800;color:var(--muted);margin:6px 0 -2px}
+.wo-insx{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,1fr);gap:6px 8px;margin-top:2px}
 .wo-insx .w{grid-column:1/-1}
+@container (min-width:400px){ .wo-insx{grid-template-columns:minmax(150px,1fr) minmax(80px,.8fr) minmax(130px,1.6fr)} .wo-insx .w{grid-column:auto} }
+.wo-insx input{min-width:0!important}
 .wo-insx input{width:100%;min-width:0}
-.wo-insx label{display:block;font-size:13px;color:var(--muted);margin-bottom:3px}
+.wo-insx label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
 .wo-wk{display:flex;gap:6px;align-items:center;max-width:240px}.wo-wk>input{flex:1;min-width:0}
 .wo-wk-cal{position:relative;flex:0 0 36px;height:36px;border-radius:8px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e4ff1a' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center/20px 20px no-repeat}
 .wo-wk-cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
@@ -4290,13 +4294,17 @@ function woInsHtml(j){
         <div class="wo-ins-ct">${dk.tel?`<span><a href="tel:${esc(String(dk.tel).replace(/[^0-9+]/g,''))}">📞 TEL ${esc(dk.tel)}</a>${_woCp(dk.tel)}</span>`:'<span>📞 TEL —</span>'}${dk.fax?`<span>📠 FAX ${esc(dk.fax)}${_woCp(dk.fax)}</span>`:'<span>📠 FAX —</span>'}${dk.mail?`<a href="mailto:${esc(dk.mail)}">✉️ ${esc(dk.mail)}</a>`:'<span>✉️ メール —</span>'}</div>
         <button type="button" class="btn wo-ins-ed" onclick="woInsDkForm(${ka},${di})">✏️ 連絡先を直す</button></div>`:''}
       <label style="margin-top:10px">📋 事案番号</label><div class="wo-cprow"><input value="${esc(x.caseNo||'')}" placeholder="例：1234567890-101" oninput="woInsNo(${ka},this.value)"><button type="button" class="wo-cp big" title="コピー" aria-label="事案番号をコピー" onclick="woCopy(this.previousElementSibling.value)">${WO_CP_ICON}</button></div>`; })():''}
-      <div class="wo-insx">   <!-- 12/11：事故日・免責・代車特約（連絡カードの AI でも入る） -->
+    </div>`; }).join('');
+}
+// 12/11：事故日・免責・代車特約（連絡カードの AI でも入る）。お支払い区分の横に、保険の種類ごとに出す
+function woInsXHtml(j){
+  const kinds=_woInsKinds(j); if(!kinds.length) return '';
+  return `<div class="field wo-insxf">${kinds.map(k=>{ const x=(j.ins||{})[k]||{}, ka=JSON.stringify(k).replace(/"/g,'&quot;');
+    return `${kinds.length>1?`<div class="wo-insx-k">${esc(k)}</div>`:''}<div class="wo-insx">
         <div><label>📅 事故日</label><input type="date" value="${esc(x.accDate||'')}" onchange="woInsX(${ka},'accDate',this.value)"></div>
         <div><label>💴 免責</label><input value="${esc(x.menseki||'')}" placeholder="例：5万円" oninput="woInsX(${ka},'menseki',this.value)"></div>
         <div class="w"><label>🚗 代車特約</label><input value="${esc(x.daisha||'')}" placeholder="例：あり 日額5,000円 30日まで" oninput="woInsX(${ka},'daisha',this.value)"></div>
-      </div>
-    </div>`; }).join('');
-}
+      </div>`; }).join('')}</div>`; }
 function woInsX(k,f,v){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); v=String(v||'').trim().slice(0,f==='daisha'?60:30); if(v) x[f]=v; else delete x[f]; woTouch(j,f==='accDate'); }
 // 12/9：コピーのボタン（AJ・担当窓口の名前・部署・TEL・FAX、事案番号）
 const WO_CP_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
@@ -5425,7 +5433,7 @@ function _woRenderDetail(box){
   </div>
   <div class="wo-inl" style="margin-top:8px">
     <div class="field half"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>
-    
+    ${woInsXHtml(j)}
     ${woInsHtml(j)}
   </div>
   </div><div class="wo-two-r">
