@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="aafb0bdc5b">
+<meta name="ark-ver" content="5b0c02f240">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -564,14 +564,19 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ins-ct{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:15px;font-weight:700;}
 .wo-cp{display:inline-flex;align-items:center;justify-content:center;margin-left:4px;padding:1px 5px;font-size:13px;line-height:1.4;border:1px solid var(--border,#475569);border-radius:6px;background:transparent;color:inherit;cursor:pointer;vertical-align:middle}.wo-cp:active{background:#e4ff1a;color:#111}
 .wo-cprow{display:flex;gap:6px;align-items:stretch}
-.wo-insxf{flex:1 1 320px!important;container-type:inline-size;}
+.wo-payw{flex:1 1 100%!important;width:100%;container-type:inline-size;}
+.wo-payg{display:grid;grid-template-columns:auto minmax(150px,1fr) minmax(0,1fr);gap:6px 14px;align-items:start;}
+.wo-payg>.field{margin:0;min-width:0;} .wo-payg>.wo-pay{grid-column:1;grid-row:1;}
+.wo-payg .c-acc{grid-column:2;grid-row:1} .wo-payg .c-men{grid-column:3;grid-row:1}
+.wo-payg .c-case{grid-column:1;grid-row:2} .wo-payg .c-dai{grid-column:2/4;grid-row:2}
+.wo-payg.none{display:block;}
+.wo-payg.multi>*{grid-row:auto!important;grid-column:auto!important;} .wo-payg.multi>.wo-pay,.wo-payg.multi>.wo-insx-k,.wo-payg.multi>.c-dai{grid-column:1/-1!important;}
+@container (max-width:520px){ .wo-payg{grid-template-columns:minmax(150px,1fr) minmax(0,1fr);} .wo-payg>*{grid-row:auto!important;grid-column:auto!important;} .wo-payg>.wo-pay,.wo-payg>.wo-insx-k,.wo-payg>.c-case,.wo-payg>.c-dai{grid-column:1/-1!important;} }
 .wo-insx-k{font-size:12px;font-weight:800;color:var(--muted);margin:6px 0 -2px}
-.wo-insx{display:grid;grid-template-columns:minmax(175px,1.25fr) minmax(0,1fr);gap:6px 8px;margin-top:2px}   /* 事故日・免責／事案番号・代車特約 */
-.wo-insx .wo-cprow input{width:auto;flex:1;padding-left:6px;padding-right:4px}
-.wo-insx .wo-cp.big{padding:0 9px}
-.wo-insx input{min-width:0!important}
-.wo-insx input{width:100%;min-width:0}
-.wo-insx label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.wo-payg label{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+.wo-payg input{width:100%;min-width:0!important}
+.wo-payg .wo-cprow input{width:auto;flex:1;padding-left:6px;padding-right:4px}
+.wo-payg .wo-cp.big{padding:0 9px}
 .wo-wk{display:flex;gap:6px;align-items:center;max-width:240px}.wo-wk>input{flex:1;min-width:0}
 .wo-wk-cal{position:relative;flex:0 0 36px;height:36px;border-radius:8px;cursor:pointer;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e4ff1a' stroke-width='2.2' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E") center/20px 20px no-repeat}
 .wo-wk-cal input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
@@ -4296,15 +4301,17 @@ function woInsHtml(j){
     </div>`; }).join('');
 }
 // 12/11：事故日・免責・代車特約（連絡カードの AI でも入る）。お支払い区分の横に、保険の種類ごとに出す
-function woInsXHtml(j){
-  const kinds=_woInsKinds(j); if(!kinds.length) return '';
-  return `<div class="field wo-insxf">${kinds.map(k=>{ const x=(j.ins||{})[k]||{}, ka=JSON.stringify(k).replace(/"/g,'&quot;');
-    return `${kinds.length>1?`<div class="wo-insx-k">${esc(k)}</div>`:''}<div class="wo-insx">
-        <div><label>📅 事故日</label><input type="date" value="${esc(x.accDate||'')}" onchange="woInsX(${ka},'accDate',this.value)"></div>
-        <div><label>💴 免責</label><input value="${esc(x.menseki||'')}" oninput="woInsX(${ka},'menseki',this.value)"></div>
-        <div><label>📋 事案番号</label><div class="wo-cprow"><input value="${esc(x.caseNo||'')}" oninput="woInsNo(${ka},this.value)"><button type="button" class="wo-cp big" title="コピー" aria-label="事案番号をコピー" onclick="woCopy(this.previousElementSibling.value)">${WO_CP_ICON}</button></div></div>
-        <div><label>🚗 代車特約</label><input value="${esc(x.daisha||'')}" oninput="woInsX(${ka},'daisha',this.value)"></div>
-      </div>`; }).join('')}</div>`; }
+// 12/11：お支払い区分と、事故日・免責・事案番号・代車特約を1つのます目に並べる（お支払い区分の下の空きに事案番号）
+//  広いとき：［お支払い区分｜事故日｜免責］／［事案番号｜代車特約］。狭いとき・保険が2つのときは順に並べる
+function woPayGrid(j,payHtml){
+  const kinds=_woInsKinds(j);
+  const cells=kinds.map(k=>{ const x=(j.ins||{})[k]||{}, ka=JSON.stringify(k).replace(/"/g,'&quot;');
+    return `${kinds.length>1?`<div class="wo-insx-k">${esc(k)}</div>`:''}
+        <div class="field c-acc"><label>📅 事故日</label><input type="date" value="${esc(x.accDate||'')}" onchange="woInsX(${ka},'accDate',this.value)"></div>
+        <div class="field c-men"><label>💴 免責</label><input value="${esc(x.menseki||'')}" oninput="woInsX(${ka},'menseki',this.value)"></div>
+        <div class="field c-case"><label>📋 事案番号</label><div class="wo-cprow"><input value="${esc(x.caseNo||'')}" oninput="woInsNo(${ka},this.value)"><button type="button" class="wo-cp big" title="コピー" aria-label="事案番号をコピー" onclick="woCopy(this.previousElementSibling.value)">${WO_CP_ICON}</button></div></div>
+        <div class="field c-dai"><label>🚗 代車特約</label><input value="${esc(x.daisha||'')}" oninput="woInsX(${ka},'daisha',this.value)"></div>`; }).join('');
+  return `<div class="wo-payw"><div class="wo-payg${kinds.length>1?' multi':''}${kinds.length?'':' none'}">${payHtml}${cells}</div></div>`; }
 function woInsX(k,f,v){ const j=_woCurJob(); if(!j) return; const x=_woIns(j,k); v=String(v||'').trim().slice(0,f==='daisha'?60:30); if(v) x[f]=v; else delete x[f]; woTouch(j,f==='accDate'); }
 // 12/9：コピーのボタン（AJ・担当窓口の名前・部署・TEL・FAX、事案番号）
 const WO_CP_ICON='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
@@ -5432,8 +5439,7 @@ function _woRenderDetail(box){
     ${(YARD.spaces.find(s=>s.id===j.slot)||{}).memo?`<div class="field span2"><label>場所のメモ（${esc(_woSlotName(j.slot))}）</label><input value="${v('slotNote')}" oninput="woSet('slotNote',this.value);ydRender()"></div>`:''}
   </div>
   <div class="wo-inl" style="margin-top:8px">
-    <div class="field half"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>
-    ${woInsXHtml(j)}
+    ${woPayGrid(j,`<div class="field wo-pay"><label>お支払い区分（複数選べます）</label><div class="check-group">${WO_PAY.map(k=>`<button type="button" class="selbtn${_woPays(j).includes(k)?' on':''}" onclick="woPay('${k}')">${k}</button>`).join('')}</div></div>`)}
     ${woInsHtml(j)}
   </div>
   </div><div class="wo-two-r">
