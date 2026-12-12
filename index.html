@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="cdd29c3092">
+<meta name="ark-ver" content="626bde6978">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -1462,7 +1462,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
         <div class="card-title wo-lhead"><span class="bar"></span>作業指示一覧<button type="button" class="btn wo-lfold-btn" id="wo-lfold-btn" onclick="woListFold()">▲ 畳む</button></div>
         <div class="wo-lcur" id="wo-lcur" onclick="woListFold(false)"></div>
         <div id="wo-listbody">
-        <div class="wo-addrow"><button type="button" class="btn btn-primary wo-addbtn" id="wo-xf-btn" onclick="woAddMenu(this)">＋ 追加<span id="wo-xf-n"></span><small>手打ち・入庫管理表・見積りツール</small></button><button type="button" class="btn wo-calbtn" onclick="openLoanerCal()">📅 代車</button><button type="button" class="btn wo-calbtn" onclick="openDueCal()">🗓 納期</button></div>
+        <div class="wo-addrow"><button type="button" class="btn btn-primary wo-addbtn" id="wo-xf-btn" onclick="woAddMenu(this)">＋ 追加<span id="wo-xf-n"></span><small>手打ち・入庫管理表・見積りツール</small></button><button type="button" class="btn wo-calbtn" onclick="openLoanerCal()">📅 代車</button><button type="button" class="btn wo-calbtn" onclick="openDueCal()">🗓 出庫日</button></div>
         <div id="wo-list"></div>
         <div id="wo-empty" class="empty">作業指示はまだありません。<br>「＋ 新しい作業指示」から作れます。</div>
         </div>
@@ -1480,7 +1480,7 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
     <button type="button" class="btn" id="yd-edit-btn" onclick="ydToggleEdit()">✏️ レイアウト編集</button>
     <button type="button" class="btn" onclick="ydPrint()">🖨 配置図を保存</button>
     <button type="button" class="btn" onclick="openLoanerCal()">📅 代車カレンダー</button>
-    <button type="button" class="btn" onclick="openDueCal()">🗓 納期カレンダー</button>
+    <button type="button" class="btn" onclick="openDueCal()">🗓 出庫日カレンダー</button>
     <span class="sp"></span>
     <span class="wo-badge" id="yd-badge">この端末のみ</span>
   </div>
@@ -5187,11 +5187,12 @@ function woRenderAll(fromCloud){
   if(!skipDet&&!(fromCloud&&det&&act&&det.contains(act)&&/INPUT|TEXTAREA|SELECT/.test(act.tagName))){ _WO_DSIG=dsig; _woSafe('詳細',woRenderDetail); }
   // 配置図は、車両配置のタブを開いているときだけ描く（タブを開いたときに描く）
   const yt=document.getElementById('tab-yard'); if(!fromCloud) _woSafe('配置図',ydRender); else if(!yt||yt.classList.contains('active')) _woSafe('配置図',_ydRenderCloud);
-  if(document.getElementById('dc-ov')) _woSafe('納期カレンダー',_renderDueCal);
+  if(document.getElementById('dc-ov')) _woSafe('出庫日カレンダー',_renderDueCal);
 }
-// ── 納期カレンダー（11/2）：作業中の車を「納車予定日」の日に並べる。月ごと。押すとその作業指示を開く ──
+// ── 出庫日カレンダー（11/2。12/12 納期カレンダーから変更）：作業中の車を「出庫予定日」の日に並べる。月ごと。押すとその作業指示を開く ──
+//  ・日付は入庫管理表の C列（出庫予定日）。表につながっていない車・C列が空の車は、作業指示の「出庫予定日」
 //  ・パソコン：月のカレンダー（日〜土）。スマホ：日付ごとの一覧
-//  ・車の左の色は次の工程の色（一覧のカードと同じ）。納期を過ぎた車は赤。下に「納期遅れ」と「納車日未定」をまとめて出す
+//  ・車の左の色は次の工程の色（一覧のカードと同じ）。出庫予定日を過ぎた車は赤。下に「出庫遅れ」と「出庫日未定」をまとめて出す
 //  ・土日・祝日・店休日（赤い斜線）は代車カレンダーと同じ
 let DC_MONTH=null;
 function openDueCal(){ const d=new Date(); DC_MONTH=new Date(d.getFullYear(),d.getMonth(),1); _renderDueCal(); }
@@ -5199,9 +5200,15 @@ function _dcShift(n){ DC_MONTH=new Date(DC_MONTH.getFullYear(),DC_MONTH.getMonth
 function _dcToday(){ const d=new Date(); DC_MONTH=new Date(d.getFullYear(),d.getMonth(),1); _renderDueCal(); }
 function _closeDueCal(){ const o=document.getElementById('dc-ov'); if(o) o.remove(); }
 function _dcOpenJob(id){ _closeDueCal(); _woGoTab('wo'); woOpen(id); }
-function _dcCar(j,today){
-  const late=j.dueDate&&j.dueDate<today, n=woNext(j), out=(j.outsrc||[]).map(x=>x==='その他'?(j.outsrcOther||'その他'):x).join('・');
-  const tip=[_woTitle(j),out,'次：'+woLabel(j)+(n&&n.who?'（'+n.who+'）':''),j.dueDate?'納車予定 '+_woMD(j.dueDate):''].filter(Boolean).join('／');
+function _dcDate(j){
+  let x=null; try{ x=_woSheetMatch(j); }catch(e){}
+  const c=x?_sheetDate(x.out):''; if(c&&/^\d{4}-\d{2}-\d{2}$/.test(c)) return c;
+  return /^\d{4}-\d{2}-\d{2}$/.test(j.outDate||'')?j.outDate:'';
+}
+function _dcCar(j,today,od){
+  if(od===undefined) od=_dcDate(j);
+  const late=od&&od<today, n=woNext(j), out=(j.outsrc||[]).map(x=>x==='その他'?(j.outsrcOther||'その他'):x).join('・');
+  const tip=[_woTitle(j),out,'次：'+woLabel(j)+(n&&n.who?'（'+n.who+'）':''),od?'出庫予定 '+_woMD(od):''].filter(Boolean).join('／');
   return `<button type="button" class="dc-car${late?' late':''}${woPartsWait(j)?' pw':''}" style="--sc:${woColor(j)}" onclick="_dcOpenJob('${esc(j.id)}')" title="${esc(tip)}"><b>${esc(j.car||'—')}</b><span>${esc(_woPlateShort(j.plate)||'')}</span><i${woColor(j)===WO_SHAKEN_COLOR?' style="color:#fff"':''}>${esc(woLabel(j))}</i></button>`;
 }
 function _renderDueCal(){
@@ -5210,29 +5217,30 @@ function _renderDueCal(){
   if(!ov){ ov=document.createElement('div'); ov.id='dc-ov'; ov.className='lc-ov'; ov.addEventListener('click',e=>{ if(e.target===ov) _closeDueCal(); }); document.body.appendChild(ov); }
   const y=DC_MONTH.getFullYear(), m=DC_MONTH.getMonth(), today=_woToday(), W='日月火水木金土';
   const act=JOBS.filter(j=>!j.archived&&!j.deleted&&!j._sheet);
-  const by={}; act.forEach(j=>{ if(j.dueDate) (by[j.dueDate]=by[j.dueDate]||[]).push(j); });
+  const OD=new Map(act.map(j=>[j,_dcDate(j)])), od=j=>OD.get(j)||'', car=j=>_dcCar(j,today,od(j));
+  const by={}; act.forEach(j=>{ const d=od(j); if(d) (by[d]=by[d]||[]).push(j); });
   Object.values(by).forEach(L=>L.sort((a,b)=>(a.car||'')<(b.car||'')?-1:1));
-  const late=act.filter(j=>j.dueDate&&j.dueDate<today).sort((a,b)=>a.dueDate<b.dueDate?-1:1), undated=act.filter(j=>!j.dueDate);
+  const late=act.filter(j=>od(j)&&od(j)<today).sort((a,b)=>od(a)<od(b)?-1:1), undated=act.filter(j=>!od(j));
   const hol=ds=>{ try{ return typeof jpHolidays==='function'?(jpHolidays(+ds.slice(0,4))[ds]||''):''; }catch(e){ return ''; } };
   const closed=(ds,w)=>{ try{ return typeof _isClosed==='function'&&_isClosed(ds,w); }catch(e){ return false; } };
   const first=new Date(y,m,1), start=new Date(y,m,1-first.getDay()), last=new Date(y,m+1,0);
   const weeks=Math.ceil((first.getDay()+last.getDate())/7), cells=[];
   for(let i=0;i<weeks*7;i++){ const d=new Date(start); d.setDate(start.getDate()+i); const ds=_ymd(d); cells.push({ds,d:d.getDate(),w:d.getDay(),inM:d.getMonth()===m,hol:hol(ds),closed:closed(ds,d.getDay())}); }
-  const nMonth=act.filter(j=>j.dueDate&&j.dueDate.slice(0,7)===`${y}-${String(m+1).padStart(2,'0')}`).length;
+  const nMonth=act.filter(j=>od(j)&&od(j).slice(0,7)===`${y}-${String(m+1).padStart(2,'0')}`).length;
   const cls=c=>['dc-day',c.inM?'':'out',c.w===0||c.hol?'sun':c.w===6?'sat':'',c.closed?'closed':'',c.ds===today?'today':''].filter(Boolean).join(' ');
   const grid=`<div class="dc-grid">${[...W].map((c,i)=>`<div class="dc-wh${i===0?' sun':i===6?' sat':''}">${c}</div>`).join('')}${cells.map(c=>{ const L=by[c.ds]||[];
-    return `<div class="${cls(c)}"><div class="dc-dn"><span>${c.d}</span>${c.hol?`<small>${esc(c.hol)}</small>`:''}${L.length?`<em>${L.length}台</em>`:''}</div>${L.map(j=>_dcCar(j,today)).join('')}</div>`; }).join('')}</div>`;
+    return `<div class="${cls(c)}"><div class="dc-dn"><span>${c.d}</span>${c.hol?`<small>${esc(c.hol)}</small>`:''}${L.length?`<em>${L.length}台</em>`:''}</div>${L.map(car).join('')}</div>`; }).join('')}</div>`;
   const days=cells.filter(c=>c.inM&&(by[c.ds]||[]).length);
-  const agenda=`<div class="dc-agenda">${days.length?days.map(c=>`<div class="dc-ag${c.ds===today?' today':''}${c.closed?' closed':''}"><div class="dc-agh${c.w===0||c.hol?' sun':c.w===6?' sat':''}">${m+1}/${c.d}（${W[c.w]}）${c.hol?' '+esc(c.hol):''}${c.closed?' 店休日':''}<em>${by[c.ds].length}台</em></div>${by[c.ds].map(j=>_dcCar(j,today)).join('')}</div>`).join(''):'<div class="sg-note">この月に納車予定の車はありません</div>'}</div>`;
+  const agenda=`<div class="dc-agenda">${days.length?days.map(c=>`<div class="dc-ag${c.ds===today?' today':''}${c.closed?' closed':''}"><div class="dc-agh${c.w===0||c.hol?' sun':c.w===6?' sat':''}">${m+1}/${c.d}（${W[c.w]}）${c.hol?' '+esc(c.hol):''}${c.closed?' 店休日':''}<em>${by[c.ds].length}台</em></div>${by[c.ds].map(car).join('')}</div>`).join(''):'<div class="sg-note">この月に出庫予定の車はありません</div>'}</div>`;
   ov.innerHTML=`<div class="lc-box dc-box"><div class="lc-head">
     <button class="btn" type="button" onclick="_dcShift(-1)">◀</button><div class="lc-title">${y}年${m+1}月</div><button class="btn" type="button" onclick="_dcShift(1)">▶</button>
     <button class="btn" type="button" onclick="_dcToday()">今月</button>
-    <span class="dc-sum">この月の納車予定 <b>${nMonth}台</b>${late.length?`　<b style="color:#ff4d4d">納期遅れ ${late.length}台</b>`:''}</span>
+    <span class="dc-sum">この月の出庫予定 <b>${nMonth}台</b>${late.length?`　<b style="color:#ff4d4d">出庫遅れ ${late.length}台</b>`:''}</span>
     <button class="btn" type="button" style="margin-left:auto" onclick="_closeDueCal()">✕ 閉じる</button></div>
-    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">作業中の車を、作業指示の「納車予定日」の日に出しています。車を押すと作業指示を開きます。左の色は次の工程、赤い枠は納期遅れ、点線は部品待ちです。</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:6px">作業中の車を、入庫管理表の C列「出庫予定日」の日に出しています（表にない車は作業指示の出庫予定日）。車を押すと作業指示を開きます。左の色は次の工程、赤い枠は出庫遅れ、点線は部品待ちです。</div>
     ${grid}${agenda}
-    ${late.length?`<div class="dc-sec"><b style="color:#ff4d4d">⚠ 納期遅れ（${late.length}台）</b><div class="dc-row">${late.map(j=>`<span class="dc-lt">${_woMD(j.dueDate)}</span>${_dcCar(j,today)}`).join('')}</div></div>`:''}
-    <div class="dc-sec"><b>納車日未定（${undated.length}台）</b><div class="dc-row">${undated.map(j=>_dcCar(j,today)).join('')||'<span class="sg-note">ありません</span>'}</div></div>
+    ${late.length?`<div class="dc-sec"><b style="color:#ff4d4d">⚠ 出庫遅れ（${late.length}台）</b><div class="dc-row">${late.map(j=>`<span class="dc-lt">${_woMD(od(j))}</span>${car(j)}`).join('')}</div></div>`:''}
+    <div class="dc-sec"><b>出庫日未定（${undated.length}台）</b><div class="dc-row">${undated.map(car).join('')||'<span class="sg-note">ありません</span>'}</div></div>
   </div>`;
 }
 function woRenderStaff(){
@@ -6513,7 +6521,7 @@ window.LCAL={
   newId:()=>'wb-cal-'+_woPid(),
   curName:()=>{ const cj=_woCurJob&&_woCurJob(); return cj?[cj.car,cj.plate].filter(Boolean).join(' '):''; },   // お客様名は入れない
   defCar:()=>{ const cj=_woCurJob&&_woCurJob(); return (cj&&cj.loanerCar)||''; },
-  reloadBtn:()=>`<button class="btn" type="button" onclick="_closeLoanerCal();openDueCal()" title="納期カレンダーを開く">🗓 納期カレンダー</button>`+(LB.sheetUrl?`<button class="btn" type="button" onclick="_lbSheetLoad().then(()=>toast('入出庫管理表の代車を読み直しました'))" title="入出庫管理表（スプレッドシート）の代車（K列）を今すぐ読み直します">🔄 再読込</button>`:''),
+  reloadBtn:()=>`<button class="btn" type="button" onclick="_closeLoanerCal();openDueCal()" title="出庫日カレンダーを開く">🗓 出庫日カレンダー</button>`+(LB.sheetUrl?`<button class="btn" type="button" onclick="_lbSheetLoad().then(()=>toast('入出庫管理表の代車を読み直しました'))" title="入出庫管理表（スプレッドシート）の代車（K列）を今すぐ読み直します">🔄 再読込</button>`:''),
   warn:()=>!LB.live?(LB.err||'チーム共有にログインすると、見積りツール・ARK通知と同じ予約が表示されます'):'',
   errs:()=>LB.sheetErr?`<div style="margin-top:8px;color:#ff6b6b;font-size:12px">${esc(LB.sheetErr)}</div>`:'',
   onOpen:()=>{ if(LB.sheetUrl&&Date.now()-LB.sheetAt>60000) _lbSheetLoad(); },
