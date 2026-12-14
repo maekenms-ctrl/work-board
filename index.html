@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="a418e2331d">
+<meta name="ark-ver" content="07c83caa8b">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -3819,7 +3819,7 @@ function woPhotoSavePC(){
   const draw=()=>{ ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:820px;width:100%"><div class="est-head"><b>💾 写真をPCに保存（${sel.size}／${ph.length}枚を選択中）</b><button type="button" class="btn pc-x">閉じる</button></div>
     <div class="sg-note" style="margin:8px 0">クリック＝その1枚だけ／<b>Ctrl＋クリック</b>＝1枚ずつ足す・外す／<b>Shift＋クリック</b>＝まとめて選ぶ。${canDir?'「フォルダーを選んで保存」で、保存先のフォルダー（NASも可）を選ぶと、そのフォルダーにそのまま入ります（新しいフォルダーは作りません）。':'このブラウザではフォルダーを選べないので、ダウンロードのフォルダーに保存します（パソコンの Chrome か Edge ならフォルダーを選べます）。'}</div>
     <div style="display:flex;gap:6px;margin-bottom:8px"><button type="button" class="btn pc-all">全部選ぶ</button><button type="button" class="btn pc-none">全部外す</button></div>
-    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${_woPhN(j,p,i)}${p.tag?'. '+esc(p.tag):''}</div></div>`).join('')}</div>
+    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${_woPhN(j,p,i,ph)}${p.tag?'. '+esc(p.tag):''}</div></div>`).join('')}</div>
     <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary pc-go"${sel.size?'':' disabled'}>${canDir?'📁 フォルダーを選んで保存':'⬇ ダウンロードで保存'}（${sel.size}枚）</button></div></div>`;
     ov.querySelector('.pc-x').onclick=()=>ov.remove();
     ov.querySelector('.pc-all').onclick=()=>{ ph.forEach((p,i)=>sel.add(i)); draw(); };
@@ -5654,9 +5654,12 @@ function woPhMove(i){
     woTouch(j,true); woPhotosPut(j.id,WO_PHOTOS); woRenderPhotos(); toast(`写真${sel.length}枚を「${_woPhStgName(k)}」へ移しました`); });
   document.body.appendChild(ov);
 }
-// ── 12/11：写真の番号（ファイル名の「6785_31.jpg」の 31）を写真ごとに覚える。消しても番号は詰めず、新しい写真は続きの番号 ──
+// ── 12/11：写真の番号（ファイル名の「6785_31.jpg」の 31）の順番を写真ごとに覚える。新しい写真は続きの番号（12/15：見せる番号は _woPhN で詰める）──
 //  j.phNo＝{写真のID:番号}・j.phSeq＝今までで一番大きい番号（チームで共有）。前からある写真は、初めて開いたときの並び順の番号で決める
-function _woPhN(j,p,i){ const m=j&&j.phNo; return (m&&p&&p.pid&&+m[p.pid])||(i+1); }
+// 12/15：見せる番号は「今ある写真の中で何番目か」（覚えた番号 phNo の小さい順）。写真を消したら、うしろの番号が1つずつ詰まる（1・2・3・5 → 1・2・3・4）
+function _woPhN(j,p,i,arr){ const m=j&&j.phNo, mine=m&&p&&p.pid?+m[p.pid]:0; if(!mine) return i+1;
+  const L=Array.isArray(arr)?arr:WO_PHOTOS; if(!L.some(q=>q&&q.pid===p.pid)) return mine;   // ほかの車の写真の一覧しかないときは、覚えた番号のまま
+  let r=1; for(const q of L){ if(q&&q.pid&&q.pid!==p.pid){ const n=+m[q.pid]; if(n&&(n<mine||(n===mine&&q.pid<p.pid))) r++; } } return r; }
 function _woPhNumber(j,arr){ if(!j||!Array.isArray(arr)||!arr.length) return; j.phNo=j.phNo||{}; let ch=false;
   // 12/11b：2台で同じころに番号を付けると、同じ番号が2枚にできる → 1枚だけ残し、ほかは続きの番号に付け直す（どの端末でも同じ結果になる）
   //  残すのは、PC に保存（写真転送）済みの写真 → 先に撮った写真の順
@@ -5759,7 +5762,7 @@ ${WO_STEPS.map(s=>{ const st=j.steps[s.k]||{}; return `<tr class="${st.need?'':'
 ${(j.parts||[]).length?`<h2>部品</h2><table><tr><th style="width:auto">部品名</th><th>数</th><th>状況</th><th>入荷予定</th><th>入荷確認</th></tr>${j.parts.map(p=>`<tr><td class="w">${esc(p.name)}</td><td class="n">${esc(p.qty)}</td><td>${esc(p.status)}</td><td>${esc(_woMD(p.eta))}${p.eta2?'〜'+esc(_woMD(p.eta2)):''}</td><td style="text-align:center"><span class="ck">${p.status==='入荷済'?'✓':''}</span></td></tr>`).join('')}</table>`:''}
 ${pdfs.length?`<div style="font-size:10px;margin:-4px 0 8px">📎 添付PDF：${pdfs.map(f=>esc(f.name)).join('、')}</div>`:''}
 <h2>注意事項</h2><div class="caution">${esc(j.caution||'')}</div>
-${ph.length?`<h2>写真</h2><div class="ph">${ph.map((p,i)=>`<figure><img src="${p.d}"><figcaption>${_woPhN(j,p,i)}. 【${esc(_woPhStgName(_woPhStgOf(j,p)))}】${esc(p.tag||'')}</figcaption></figure>`).join('')}</div>`:''}
+${ph.length?`<h2>写真</h2><div class="ph">${ph.map((p,i)=>`<figure><img src="${p.d}"><figcaption>${_woPhN(j,p,i,ph)}. 【${esc(_woPhStgName(_woPhStgOf(j,p)))}】${esc(p.tag||'')}</figcaption></figure>`).join('')}</div>`:''}
 <button class="pbtn" onclick="print()">🖨 印刷</button>
 </body></html>`;
   return html;
