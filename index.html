@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="07c83caa8b">
+<meta name="ark-ver" content="4bed809aec">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -602,6 +602,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pc-grid .pc-ck{position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#111;font-weight:900;display:flex;align-items:center;justify-content:center;}
 .pc-grid .pc-it:not(.on) .pc-ck{background:rgba(0,0,0,.5);border:2px solid #fff;}
 .pc-grid .pc-cap{font-size:12px;padding:3px 6px;}
+.sh-lbox .pc-grid{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;overscroll-behavior:contain;}   /* 12/15：写真が多いとき、写真の所だけスクロールする（前は下が切れてスクロールしなかった） */
 @media(max-width:899px){ .ph-btns .ph-pc{display:none;} }
 .wo-ph .mv{position:absolute;left:4px;bottom:36px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(37,99,235,.9);color:#fff;font-size:15px;font-weight:900;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}
 .wo-ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(200,30,30,.85);color:#fff;font-size:16px;font-weight:700;cursor:pointer;z-index:2;touch-action:manipulation;}
