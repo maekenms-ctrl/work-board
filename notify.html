@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="cc022eebdf">
+<meta name="ark-ver" content="a798579dd9">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -1136,7 +1136,12 @@ $('menu').addEventListener('click', async e => {
 // パネルを見ている間は既読にする（20秒後）
 // 8:00をまたいだら「通知」を区切り直す
 let _lastStart = dayStart();
-setInterval(() => { const d = dayStart(); if(d !== _lastStart){ _lastStart = d; renderFeed(); renderBadge(); } }, 30000);
+function dayCheck(){ try{ const d = dayStart(); if(d !== _lastStart){ _lastStart = d; renderFeed(); renderBadge(); } }catch(e){} }
+setInterval(dayCheck, 30000);
+// 12/17：PC のスリープ・画面を開いたままの夜明け・別のタブから戻ったとき：すぐに区切り直す（前は30秒ごとの確認まで、昨日の通知が「今日」に残って見えた）
+['focus','pageshow','resume'].forEach(t => window.addEventListener(t, dayCheck));
+document.addEventListener('visibilitychange', () => { if(!document.hidden) dayCheck(); });
+document.addEventListener('pointerdown', dayCheck, true);
 setInterval(() => { if(document.visibilityState==='visible' && S.tab==='feed'){ const n=Date.now()-20000; if(n>S.seen){ S.seen=n; ls.set('ark-seen', S.seen); renderBadge(); } } }, 10000);
 // 日付が変わったら「今日の状況」を更新
 setInterval(() => { if(S.tab==='today'){ loadSheetToday(); renderToday(); } }, 60000);
