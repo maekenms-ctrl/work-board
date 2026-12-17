@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="4b2840d642">
+<meta name="ark-ver" content="da1826537f">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -986,7 +986,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media(max-width:760px){
   .wo-st{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;}
   .wo-st.hd{display:none;}
-  .wo-st .wo-who{grid-column:1/-1;order:3;}
+  .wo-st .wo-stwho{grid-column:1/-1;order:3;}
   .wo-st .nm{order:1;}
   .wo-st .fin{order:2;flex-direction:row;}
   .wo-st .fin .ok{flex:1;}
@@ -996,7 +996,12 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 }
 
 .wo-st .wo-who{gap:3px;}
+.wo-stwho{display:flex;flex-direction:column;gap:4px;min-width:0;}
+.wo-sub .sublab{font-size:10px;font-weight:800;color:#5fb3ff;margin-right:2px;}
+.wo-sub .who{min-width:26px;height:26px;padding:0 6px;font-size:12px;border-color:rgba(95,179,255,.45);color:#9fcfff;background:transparent;}
+.wo-sub .who.on{background:#5fb3ff;border-color:#5fb3ff;color:#111;padding:0 10px;}
 @media(max-width:760px){ .who{min-width:36px;height:36px;border-radius:18px;} }
+@media(max-width:760px){ .wo-sub .who{min-width:32px;height:32px;border-radius:16px;} }
 
 /* 保存した作業指示書 */
 .sh-ov{align-items:stretch;padding:10px;}
@@ -3242,6 +3247,7 @@ function woSet(f,v){ const ev=window.event; if(ev&&ev.type==='input'&&ev.isCompo
 document.addEventListener('compositionend',e=>{ const t=e.target; if(t&&/^(INPUT|TEXTAREA)$/.test(t.tagName)&&typeof t.oninput==='function') setTimeout(()=>{ try{ t.oninput.call(t,{type:'input',isComposing:false,target:t}); }catch(_){} },0); },true);
 function woStep(k,f,v){
   const j=_woCurJob(); if(!j) return; const st=j.steps[k]; st[f]=v;
+  if(f==='who'&&v&&Array.isArray(st.sub)&&st.sub.includes(v)){ st.sub=st.sub.filter(x=>x!==v); if(!st.sub.length) delete st.sub; }   // メインにした人はサブから外す
   if(f==='done'){ st.at=v?new Date().toISOString():''; st.doneDate=v?_woToday():''; }
   if(f==='doneDate'&&v&&!st.done){ st.done=true; st.at=new Date().toISOString(); }
   // 11/20：担当を選んだら、その作業を始めたことにする（開始日が空なら今日）。鈑金（鈑金の最初の工程）と整備・車検（整備の工程）
@@ -3252,6 +3258,14 @@ function woStep(k,f,v){
   if(big) woRenderDetail();
 }
 function woWhoStep(k,v){ woStep(k,'who',v); }
+// 12/17：工程のサブの作業員（複数可。st.sub＝名前の並び）。メインの担当とは色で見分ける。もう一度押すと外す
+function woSubHtml(k,st,dis){
+  const L=woStaffList(), sub=Array.isArray(st.sub)?st.sub:[];
+  return `<div class="wo-who wo-sub${dis?' dis':''}"><span class="sublab">サブ</span>${L.filter(x=>x.n!==st.who).map(x=>{ const on=sub.includes(x.n); return `<button type="button" class="who${on?' on':''}" title="サブ：${esc(x.n)}"${dis?' disabled':''} onclick="woSubStep('${k}',${esc(JSON.stringify(x.n))})">${esc(on?x.n:x.a)}</button>`; }).join('')}${sub.filter(n=>!L.some(x=>x.n===n)).map(n=>`<button type="button" class="who on" onclick="woSubStep('${k}',${esc(JSON.stringify(n))})">${esc(n)}</button>`).join('')}</div>`;
+}
+function woSubStep(k,n){ const j=_woCurJob(); if(!j||!j.steps[k]) return; const st=j.steps[k], sub=Array.isArray(st.sub)?st.sub:[]; if(n===st.who&&!sub.includes(n)) return;
+  st.sub=sub.includes(n)?sub.filter(x=>x!==n):[...sub,n]; if(!st.sub.length) delete st.sub;
+  woTouch(j,true); woRenderDetail(); }
 function woWhoRecv(v){ woSet('staff',v); woRenderDetail(); }
 function woTask(i,f,v){ const j=_woCurJob(); if(!j||!j.tasks[i]) return; const t=j.tasks[i]; t[f]=v; woTouch(j); }
 // 作業区分の切り替え（複数選択）
@@ -5499,7 +5513,7 @@ function _woRenderDetail(box){
     <div class="wo-st hd"><span>工程</span><span>担当（タップで選択）</span><span>開始日</span><span>完了・完成日</span></div>
     ${WO_STEPS.map(s=>{ const st=j.steps[s.k]||{}; const off=!st.need; return `<div class="wo-st${off?' skip':''}${st.done?' done':''}" style="--sc:${s.c}">
       <div class="nm"><button type="button" class="need${st.need?' on':''}" onclick="woStep('${s.k}','need',${!st.need})" title="要否">${st.need?'要':'不要'}</button><b>${s.n}</b></div>
-      ${woWhoHtml(st.who||'',`woWhoStep('${s.k}',`,off)}
+      <div class="wo-stwho">${woWhoHtml(st.who||'',`woWhoStep('${s.k}',`,off)}${woSubHtml(s.k,st,off)}</div>
       <label class="dt"><span>開始</span><input type="date" value="${esc(st.date||'')}" onchange="woStep('${s.k}','date',this.value)"${off?' disabled':''} title="開始日を入れると、配置図で「途中」になります"></label>
       <div class="fin"><button type="button" class="ok${st.done?' on':''}" onclick="woStep('${s.k}','done',${!st.done})"${off?' disabled':''}>${st.done?'✓ 完了':'完了'}</button>${st.done?`<input type="date" value="${esc(st.doneDate||'')}" onchange="woStep('${s.k}','doneDate',this.value)" title="完成日">`:''}</div>
     </div>`; }).join('')}
