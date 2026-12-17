@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="a798579dd9">
+<meta name="ark-ver" content="631bf0e3fb">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -103,6 +103,25 @@ if(/github\.io$/.test(location.hostname)){
   .cmt button{flex:none;border:0;border-radius:18px;background:var(--blue);color:#fff;font:inherit;font-weight:700;padding:0 14px;height:36px;cursor:pointer}
   .cmt button:disabled{opacity:.4;cursor:default}
   .cmt.cmt-off{display:none}
+  /* 12/17：📌 ピン留め（注意してほしいこと）・今日のコメントの枠・同じ車の続きの通知をまとめる */
+  .cmt button.pinbtn{background:#fff;color:#b06000;border:1.5px solid #f9ab00;padding:0 10px}
+  .cmt button.pinbtn.on{background:#f9ab00;color:#fff}
+  .pinbox{margin:8px 0 6px;padding:8px 10px;border-radius:12px;background:#fff4ce;border:2px solid #f9ab00}
+  .pinbox h3,.cmtbox h3{font-size:12px;margin:0 0 4px;font-weight:700}
+  .pinbox h3{color:#b06000}
+  .pin{padding:6px 0;border-top:1px dashed #f3c76b}
+  .pin:first-of-type{border-top:0}
+  .pin .t{font-weight:700;white-space:pre-line;word-break:break-all;line-height:1.4}
+  .pin .m{font-size:11px;color:#80868b;margin-top:2px}
+  .pin .unpin{float:right;margin-left:6px;border:1px solid #dadce0;background:#fff;border-radius:12px;font:inherit;font-size:11px;padding:2px 8px;cursor:pointer;color:#5f6368}
+  .pin .unpin.ask{background:#d93025;color:#fff;border-color:#d93025}
+  .cmtbox{margin:6px 0;padding:6px 8px;border-radius:12px;background:#e8f0fe;border:1px solid #a8c7fa}
+  .cmtbox h3{color:#0b57d0;margin:2px 2px 2px}
+  .cmtbox .ev{background:#fff;margin:4px 0}
+  .cmtbox .more{font-size:11px;color:#0b57d0;padding:2px 4px;cursor:pointer}
+  .ev .pinit{border:1px solid #f9ab00;background:#fff;color:#b06000;border-radius:12px;font:inherit;font-size:11px;padding:1px 8px;margin-left:6px;cursor:pointer}
+  .ev .pinon{color:#b06000;font-weight:700;margin-left:6px}
+  .ev .grp{font-size:11px;color:var(--sub);margin-top:3px;line-height:1.5}
   .chipc{margin-left:auto;border:1px solid var(--blue);background:#fff;border-radius:16px;padding:3px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:var(--blue)}
   .ev{cursor:pointer}
   .src.in{background:#dcfce7;color:#166534}
@@ -191,6 +210,7 @@ if(/github\.io$/.test(location.hostname)){
   <div id="feedView">
     <form class="cmt cmt-off" id="cmtForm" autocomplete="off">
       <textarea id="cmtText" rows="1" maxlength="300" placeholder="💬 コメントを書く（全員に通知されます）"></textarea>
+      <button type="button" id="cmtPin" class="pinbtn" title="注意してほしいこととして、全員の画面のいちばん上に残します">📌</button>
       <button type="submit" id="cmtSend" disabled>送信</button>
     </form>
     <div class="chips">
@@ -371,7 +391,8 @@ const isHidden = e => HIDDEN.has(hideKey(e)) || ((e.ts||0) < HIDE_V2 && HIDDEN.h
 const HIDDEN = new Set(ls.get('ark-hide', []));
 function hideAdd(k){ if(!k || HIDDEN.has(k)) return; HIDDEN.add(k); ls.set('ark-hide', [...HIDDEN].slice(-500)); dropWhere(e => hideKey(e) === k || (!e.lid && hideKeyOld(e) === k)); }
 function hashId(t){ let h1=0x811c9dc5, h2=0x1505; for(let i=0;i<t.length;i++){ const c=t.charCodeAt(i); h1=Math.imul(h1^c,16777619)>>>0; h2=(Math.imul(h2,33)+c)>>>0; } return h1.toString(36)+h2.toString(36); }
-async function delEvent(id){
+async function delEvent(ids){ for(const id of String(ids||'').split(',').filter(Boolean)) await delEvent1(id); }   // 12/17：まとめた通知は全部消す
+async function delEvent1(id){
   const e = S.events.find(x=>x.id===id); if(!e) return;
   if(e.src==='msg' && e.ref){ await delComment(e.ref); dropRef(e.ref); return; }   // コメントはコメントそのものを消す
   const k = hideKey(e); hideAdd(k);
@@ -408,26 +429,44 @@ function push(evs, live){
 }
 
 // ───────── 描画 ─────────
-function evHtml(list, past){
+function evHtml(list, past, noDay){
   let h = '', lastDay = '';
+  // 12/17：同じ車の作業ボードの通知が1時間以内に続いたら、1枚にまとめる（いちばん新しい通知が上。前の分は小さく下に）
+  const items = [], byJid = {};
+  for(const e of list){
+    const g = e.src==='wb' && e.jid ? byJid[e.jid] : null;
+    if(g && workDay(g.last.ts)===workDay(e.ts) && g.last.ts - e.ts < 3600e3){ g.sub.push(e); g.last = e; continue; }
+    const it = {e, sub:[], last:e}; items.push(it); if(e.src==='wb' && e.jid) byJid[e.jid] = it;
+  }
+  const pinned = new Set(Object.values(S.pins||{}).map(p=>p.cid).filter(Boolean));
   const srcName = {wb:'作業ボード', est:'見積り', loan:'代車', sheet:'シート', daily:'入庫予定', msg:'コメント'};
   const wk = ['日','月','火','水','木','金','土'];
-  for(const e of list){
+  for(const {e, sub} of items){
     const d = new Date(e.ts), day = workDay(e.ts);
-    if(day !== lastDay){ lastDay = day; const x=new Date(day+'T00:00:00'); h += `<div class="day">${!past&&day===workDay(Date.now())?'今日':`${x.getMonth()+1}月${x.getDate()}日（${wk[x.getDay()]}）`}${past?`<span class="n"> ${list.filter(y=>workDay(y.ts)===day).length}件</span>`:''}</div>`; }
-    h += `<div class="ev ${e.ts>S.seen?'new':''}" data-id="${esc(e.id)}" style="--c:${esc(e.c)}">
+    const ids = [e.id, ...sub.map(x=>x.id)].join(','), isNew = [e, ...sub].some(x=>x.ts>S.seen);
+    const cid = e.src==='msg' && e.ref ? String(e.ref).split('/')[1] : '';
+    const pinB = cid ? (pinned.has(cid) ? '<span class="pinon">📌 ピン留め中</span>' : `<button class="pinit" type="button" data-pin="${esc(e.id)}">📌 ピン留め</button>`) : '';
+    const grp = sub.length ? `<div class="grp">${sub.map(x=>{ const t=new Date(x.ts); return `・${pad(t.getHours())}:${pad(t.getMinutes())} ${esc(x.t)}`; }).join('<br>')}</div>` : '';
+    if(!noDay && day !== lastDay){ lastDay = day; const x=new Date(day+'T00:00:00'); h += `<div class="day">${!past&&day===workDay(Date.now())?'今日':`${x.getMonth()+1}月${x.getDate()}日（${wk[x.getDay()]}）`}${past?`<span class="n"> ${list.filter(y=>workDay(y.ts)===day).length}件</span>`:''}</div>`; }
+    h += `<div class="ev ${isNew?'new':''}" data-id="${esc(e.id)}" style="--c:${esc(e.c)}">
       <div class="ic">${e.ic}</div>
-      <div class="bd"><button class="evdel" type="button" data-evdel="${esc(e.id)}" title="この通知を削除">🗑</button><div class="t">${esc(e.t)}</div>${e.d?`<div class="d">${esc(e.d)}</div>`:''}
-      <div class="m"><span class="src ${e.src}">${srcName[e.src]||''}</span>${pad(d.getHours())}:${pad(d.getMinutes())}${e.by?` ・ ${esc(e.by)}`:''}${openBtn(e)}</div></div></div>`;
+      <div class="bd"><button class="evdel" type="button" data-evdel="${esc(ids)}" title="この通知を削除">🗑</button><div class="t">${esc(e.t)}</div>${e.d?`<div class="d">${esc(e.d)}</div>`:''}${grp}
+      <div class="m"><span class="src ${e.src}">${srcName[e.src]||''}</span>${pad(d.getHours())}:${pad(d.getMinutes())}${e.by?` ・ ${esc(e.by)}`:''}${pinB}${openBtn(e)}</div></div></div>`;
   }
   return h;
 }
 function renderFeed(){
   if(PANE_HIDDEN){ PANE_DIRTY=true; return; }   // hub で見えていないときは描き直さない（作業ボードの反応を遅らせないため。見えたときにまとめて描く）
   const b = dayStart();
-  const list = S.events.filter(e => e.ts >= b && (S.filter==='all' || e.src===S.filter));
-  if(!list.length){ $('feed').innerHTML = `<div class="empty">今日（${RESET_HOUR}:00以降）の通知はまだありません。<br>前日までの通知は「過去」タブにあります。</div>${estNote()}`; }
-  else $('feed').innerHTML = estNote() + evHtml(list, false);
+  let list = S.events.filter(e => e.ts >= b && (S.filter==='all' || e.src===S.filter));
+  // 12/17：📌 ピン留め（いつもいちばん上。誰かが「外す」まで残る）と、今日のコメント（「すべて」のとき、通知の上に別の枠で）
+  const pins = Object.values(S.pins||{}).sort((x,y)=>y.ts-x.ts);
+  const pinH = pins.length ? `<div class="pinbox"><h3>📌 注意してほしいこと（${pins.length}件）</h3>${pins.map(p=>{ const t=new Date(p.ts); return `<div class="pin"><button class="unpin" type="button" data-unpin="${esc(p.id)}">外す</button><div class="t">${esc(p.text)}</div><div class="m">${t.getMonth()+1}/${t.getDate()} ${pad(t.getHours())}:${pad(t.getMinutes())}${p.by?` ・ ${esc(p.by)}`:''}</div></div>`; }).join('')}</div>` : '';
+  let cmtH = '';
+  if(S.filter==='all'){ const ms = list.filter(e=>e.src==='msg'); if(ms.length){ list = list.filter(e=>e.src!=='msg'); const N = 5;
+    cmtH = `<div class="cmtbox"><h3>💬 今日のコメント（${ms.length}件）</h3>${evHtml(ms.slice(0,N), false, true)}${ms.length>N?`<div class="more" data-more="1">ほか ${ms.length-N}件 →「コメント」で全部見る</div>`:''}</div>`; } }
+  if(!list.length) $('feed').innerHTML = pinH + cmtH + (cmtH ? '' : `<div class="empty">今日（${RESET_HOUR}:00以降）の通知はまだありません。<br>前日までの通知は「過去」タブにあります。</div>`) + estNote();
+  else $('feed').innerHTML = pinH + cmtH + estNote() + evHtml(list, false);
   if(S.tab==='past') renderPast();
 }
 function renderPast(){
@@ -921,6 +960,7 @@ function start(){
     const out = [], me = (S.user && S.user.email) || '';
     snap.docChanges().forEach(ch => {
       const id = ch.doc.id, d = ch.doc.data() || {};
+      if(d.kind === 'pin') return;   // 12/17：ピン留めは別に読む
       if(ch.type === 'removed' || d.deleted){ dropRef('comments/'+id); delete S.pushWait[id]; return; }
       // プッシュ通知の送り状況（11/9）：Apps Script が送ると push が 'done' になる
       if(d.push === 'wait') S.pushWait[id] = tsOf(d.at) || Date.now(); else delete S.pushWait[id];
@@ -972,6 +1012,14 @@ function start(){
       if(out.length) push(out, false);   // 音は鳴らさない（live＝false）
     }catch(e){ console.warn('閉じていた間の通知を読めませんでした', e); }
   })();
+  // 12/17：📌 ピン留め（comments の kind:'pin'。日付を持たないので、ふつうのコメントの読み込みには入らない）
+  S.pins = {};
+  listen('pins', snap => {
+    snap.docChanges().forEach(ch => { const id = ch.doc.id, d = ch.doc.data() || {};
+      if(ch.type === 'removed' || d.deleted || d.kind !== 'pin'){ delete S.pins[id]; return; }
+      S.pins[id] = {id, text: d.text || '', by: d.name || who(d.by), ts: tsOf(d.at) || Date.now(), cid: d.cid || ''}; });
+    renderFeed();
+  }, F.query(F.collection(db,'comments'), F.where('kind','==','pin')));
 
   listen('estimates', (snap, first) => {
     const out = [];
@@ -999,8 +1047,11 @@ async function sendComment(){
   if(S.cmtDenied){ toast('コメントを送る権限がありません。Firestoreのルールに comments を追加してください', 7000); return; }
   const {F} = fb; $('cmtSend').disabled = true;
   try{
-    await F.addDoc(F.collection(db, 'comments'), {text: text.slice(0,300), by: (S.user && S.user.email) || '', dev: MY_DEV, at: F.serverTimestamp(), date: today(), push: 'wait'});   // push：Apps Script がプッシュ通知で全員へ送る（11/9）
-    ta.value = ''; cmtSize(); toast('コメントを送りました'); $('cmtForm').classList.add('cmt-off');
+    const pin = $('cmtPin').classList.contains('on'), body = (pin ? '📌 ' : '') + text.slice(0,300), me = (S.user && S.user.email) || '';
+    const ref = await F.addDoc(F.collection(db, 'comments'), {text: body, by: me, dev: MY_DEV, at: F.serverTimestamp(), date: today(), push: 'wait'});   // push：Apps Script がプッシュ通知で全員へ送る（11/9）
+    if(pin){ try{ await F.setDoc(F.doc(db, 'comments', 'pin-' + ref.id), {kind:'pin', text: text.slice(0,300), by: me, dev: MY_DEV, at: F.serverTimestamp(), cid: ref.id}); }
+      catch(e){ toast('コメントは送りましたが、ピン留めできませんでした：' + (e&&e.code||e), 7000); } }
+    ta.value = ''; cmtSize(); $('cmtPin').classList.remove('on'); toast(pin ? '📌 ピン留めしてコメントを送りました' : 'コメントを送りました'); $('cmtForm').classList.add('cmt-off');
   }catch(e){
     toast(/permission/.test(String(e&&e.code)) ? 'コメントを送る権限がありません。Firestoreのルールに comments を追加してください' : 'コメントを送れませんでした：' + (e&&e.code||e), 7000);
   }finally{ $('cmtSend').disabled = !$('cmtText').value.trim(); }
@@ -1014,10 +1065,32 @@ function cmtSize(){ const t=$('cmtText'); t.style.height='auto'; t.style.height=
 $('cmtForm').addEventListener('submit', e => { e.preventDefault(); sendComment(); });
 // 11/27：コメント欄はふだん閉じておき、「💬 コメントを書く」で開く（書きかけがあれば開いたまま）
 $('cmtOpen').onclick = () => { const f=$('cmtForm'); const off=f.classList.toggle('cmt-off'); if(!off) setTimeout(()=>$('cmtText').focus(),50); };
-$('cmtText').addEventListener('blur', () => { setTimeout(()=>{ if(!$('cmtText').value.trim() && document.activeElement!==$('cmtSend')) $('cmtForm').classList.add('cmt-off'); },200); });
+$('cmtText').addEventListener('blur', () => { setTimeout(()=>{ if(!$('cmtText').value.trim() && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#cmtForm'))) $('cmtForm').classList.add('cmt-off'); },200); });
 $('cmtText').addEventListener('input', cmtSize);
 $('cmtText').addEventListener('keydown', e => { if(e.key==='Enter' && (e.ctrlKey||e.metaKey)){ e.preventDefault(); sendComment(); } });
 document.addEventListener('click', e => { const b = e.target.closest('button.cdel'); if(b){ e.stopPropagation(); delComment(b.dataset.del); } }, true);
+// 12/17：📌 ピン留め
+$('cmtPin').addEventListener('mousedown', e => e.preventDefault());   // 押しても書く欄から外れない（欄が閉じないように）
+$('cmtPin').onclick = () => { const on = $('cmtPin').classList.toggle('on'); toast(on ? '📌 このコメントを、全員の画面のいちばん上に残します' : 'ピン留めをやめました'); $('cmtText').focus(); };
+async function pinEvent(id){
+  const e = S.events.find(x=>x.id===id); if(!e || !e.ref) return;
+  const cid = String(e.ref).split('/')[1]; if(!cid) return;
+  try{ const {F} = fb; await F.setDoc(F.doc(db, 'comments', 'pin-' + cid), {kind:'pin', text: String(e.t||'').replace(/^📌\s*/,'').slice(0,300), name: e.by || '', by: (S.user&&S.user.email)||'', dev: MY_DEV, at: F.serverTimestamp(), cid}); toast('📌 ピン留めしました（全員の画面のいちばん上に出ます）'); }
+  catch(err){ toast('ピン留めできませんでした：' + (err&&err.code||err), 6000); }
+}
+async function unpin(pid){
+  try{ const {F} = fb; await F.deleteDoc(F.doc(db, 'comments', pid)); toast('ピン留めを外しました'); }
+  catch(err){ toast('外せませんでした：' + (err&&err.code||err), 6000); }
+}
+document.addEventListener('click', e => {
+  const p = e.target.closest('button.pinit'); if(p){ e.stopPropagation(); e.preventDefault(); p.disabled = true; pinEvent(p.dataset.pin); return; }
+  const u = e.target.closest('button.unpin');
+  if(u){ e.stopPropagation(); e.preventDefault();
+    if(u.classList.contains('ask')){ u.disabled = true; unpin(u.dataset.unpin); return; }   // 1回目で確認、もう1回で外す（4秒で元に戻る）
+    u.classList.add('ask'); u.textContent = '全員の画面から外す'; setTimeout(()=>{ if(u.isConnected && u.classList.contains('ask')){ u.classList.remove('ask'); u.textContent='外す'; } }, 4000); return; }
+  const m = e.target.closest('[data-more]');
+  if(m){ e.stopPropagation(); const c = document.querySelector('.chip[data-f="msg"]'); if(c) c.click(); }
+}, true);
 // 🗑：1回目で「全員から削除」の確認に変わり、もう1回押すと削除（4秒で元に戻る）
 document.addEventListener('click', e => {
   const b = e.target.closest('button.evdel'); if(!b) return;
