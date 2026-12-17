@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="da1826537f">
+<meta name="ark-ver" content="c654694d5c">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -607,8 +607,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-ph .mv{position:absolute;left:4px;bottom:36px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(37,99,235,.9);color:#fff;font-size:15px;font-weight:900;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}
 .wo-ph .cv{position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(60,60,60,.75);color:#fff;font-size:17px;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}   /* 12/17：☆＝表紙にする */
 .wo-ph .cv.on{background:#f9ab00;color:#fff;}
-.wo-ph .od{position:absolute;bottom:36px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(60,60,60,.85);color:#fff;font-size:14px;font-weight:900;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}   /* 12/17：同じ工程の中で順番を替える */
-.wo-ph .od.l{right:40px;} .wo-ph .od.r{right:4px;}
+.wo-ph img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}   /* 12/17：長押しで並べ替え（画像のメニューを出さない） */
+.wo-ph .it.ph-mv-on{opacity:.35;outline:2px dashed var(--accent);outline-offset:-2px;}
+.wo-ph .it.ph-mv-l{box-shadow:-5px 0 0 var(--accent);} .wo-ph .it.ph-mv-r{box-shadow:5px 0 0 var(--accent);}
+.wo-ph-gh.ph-mv-gh{outline:2px dashed var(--accent);}
+.ph-mv-ghost{position:fixed;z-index:9700;width:110px;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:3px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;transform:translate(-50%,-60%) rotate(-3deg);opacity:.92;}
 .wo-ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(200,30,30,.85);color:#fff;font-size:16px;font-weight:700;cursor:pointer;z-index:2;touch-action:manipulation;}
 .wo-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;}
 .wo-acts .btn{justify-content:center;min-height:46px;}
@@ -5641,6 +5644,7 @@ function _woZip(files){
 }
 function _woPhDrag(ev,i){
   try{
+    if(WO_PHMV.on){ ev.preventDefault(); return; }   // 12/17b：長押しの並べ替え中は、フォルダーへ出さない
     const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!ev.dataTransfer) return;
     const base=_woPhNo(j), nm=k=>`${base}_${String(_woPhN(j,WO_PHOTOS[k],k)).padStart(2,'0')}.jpg`;
     const sel=WOPS.jid===j.id?WO_PHOTOS.map((x,k)=>({x,k})).filter(o=>WOPS.sel.has(o.x.pid)):[];
@@ -5667,16 +5671,56 @@ function woPhCover(i){
 }
 // 12/17：工程ごとの写真の並び＝番号（phNo）の小さい順（どの端末でも同じ並び）。[写真, WO_PHOTOS の何番目] の一覧
 function _woPhStgList(j,k){ return WO_PHOTOS.map((p,i)=>[p,i]).filter(([p])=>_woPhStgOf(j,p)===k).sort((a,b)=>(_woPhN(j,a[0],a[1])-_woPhN(j,b[0],b[1]))||(a[1]-b[1])); }
-// 12/17：同じ工程の中で、写真を1つ前・うしろへ（となりの写真と番号を入れ替える。番号はチームで共有するので、ほかの端末の並びも変わる）
-function woPhOrder(i,dir){
+// 12/17b：写真を長押し（指・左クリックの押しっぱなし）してから動かして放すと、好きな場所へ並べ替え（ほかの工程の写真の間に放すと、その工程へ移る）
+//  ・番号（phNo）はチームで共有するので、ほかの端末の並びも変わる。動かした写真と、その間の写真の番号だけが入れ替わる
+//  ・長押しせずにすぐ動かすと、今までどおり（スマホ：画面のスクロール／パソコン：フォルダーへ写真を出す）
+function woPhPlace(i,ti,after,stg){
   const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!p.pid) return;
   _woPhNumber(j,WO_PHOTOS);
-  const L=_woPhStgList(j,_woPhStgOf(j,p)), k=L.findIndex(([x])=>x===p), o=L[k+dir]; if(k<0||!o||!o[0].pid) return;
-  const q=o[0], a=+j.phNo[p.pid], b=+j.phNo[q.pid]; if(!a||!b) return;
-  j.phNo[p.pid]=b; j.phNo[q.pid]=a;
-  const ia=WO_PHOTOS.indexOf(p), ib=WO_PHOTOS.indexOf(q); if(ia>=0&&ib>=0){ WO_PHOTOS[ia]=q; WO_PHOTOS[ib]=p; }   // 大きく見るときの順番も合わせる
+  const q=ti!=null?WO_PHOTOS[ti]:null; if(q===p) return;
+  const k=q?_woPhStgOf(j,q):stg, from=_woPhStgOf(j,p); if(!k) return;
+  const all=WO_PHOTOS.filter(x=>x&&x.pid&&+j.phNo[x.pid]).sort((a,b)=>(+j.phNo[a.pid]-+j.phNo[b.pid])||(a.pid<b.pid?-1:1));
+  const nums=all.map(x=>+j.phNo[x.pid]);
+  let order=all.filter(x=>x!==p), at;
+  if(q){ at=order.indexOf(q); if(at<0) return; if(after) at++; }
+  else { const f=order.findIndex(x=>_woPhStgOf(j,x)===k); at=f<0?order.length:f; }   // 工程の見出しに放した：その工程のいちばん前
+  order.splice(at,0,p);
+  order.forEach((x,n)=>{ j.phNo[x.pid]=nums[n]; });
+  if(k!==from){ j.phStg=j.phStg||{}; p.st=k; j.phStg[p.pid]=k; toast(`写真を「${_woPhStgName(k)}」へ移しました`); }
+  const rest=WO_PHOTOS.filter(x=>x!==p); let wi=q?rest.indexOf(q):-1; wi=wi<0?rest.length:(after?wi+1:wi); rest.splice(wi,0,p);   // 大きく見るときの順番も合わせる
+  WO_PHOTOS.splice(0,WO_PHOTOS.length,...rest);
   woTouch(j,true); woPhotosPut(j.id,WO_PHOTOS); woRenderPhotos();
 }
+const WO_PHMV={};
+(function(){
+  let D=null;
+  const clear=()=>document.querySelectorAll('#wo-ph .ph-mv-l,#wo-ph .ph-mv-r,#wo-ph .ph-mv-gh').forEach(el=>el.classList.remove('ph-mv-l','ph-mv-r','ph-mv-gh'));
+  const stop=()=>{ if(!D) return; clearTimeout(D.t); if(D.ghost) D.ghost.remove(); if(D.it) D.it.classList.remove('ph-mv-on'); clear(); const was=D.on; D=null; WO_PHMV.on=false;
+    if(was){ const eat=e=>{ e.stopPropagation(); e.preventDefault(); }; document.addEventListener('click',eat,true); setTimeout(()=>document.removeEventListener('click',eat,true),400); } };   // 放したあとの「写真を開く」を出さない
+  document.addEventListener('pointerdown',e=>{
+    const img=e.target.closest&&e.target.closest('#wo-ph .it img'); if(!img||e.button>0||e.shiftKey||e.ctrlKey||e.metaKey) return;
+    stop(); const it=img.closest('.it');
+    D={it,img,i:+it.dataset.i,x:e.clientX,y:e.clientY,on:false,id:e.pointerId};
+    D.t=setTimeout(()=>{ if(!D) return; D.on=true; WO_PHMV.on=true; it.classList.add('ph-mv-on');
+      const g=document.createElement('img'); g.className='ph-mv-ghost'; g.src=img.src; g.style.left=D.x+'px'; g.style.top=D.y+'px'; document.body.appendChild(g); D.ghost=g;
+      try{ navigator.vibrate&&navigator.vibrate(30); }catch(_){} },380);
+  },true);
+  document.addEventListener('pointermove',e=>{
+    if(!D||e.pointerId!==D.id) return;
+    if(!D.on){ if(Math.hypot(e.clientX-D.x,e.clientY-D.y)>8) stop(); return; }   // 長押しの前に動いた：スクロール・フォルダーへ出す、のまま
+    e.preventDefault(); D.x=e.clientX; D.y=e.clientY; D.ghost.style.left=D.x+'px'; D.ghost.style.top=D.y+'px';
+    clear(); D.tg=null;
+    const el=document.elementFromPoint(D.x,D.y), t=el&&el.closest&&el.closest('#wo-ph .it, #wo-ph .wo-ph-gh');
+    if(t&&t.classList.contains('wo-ph-gh')){ t.classList.add('ph-mv-gh'); D.tg={stg:t.dataset.k}; }
+    else if(t&&t!==D.it){ const b=t.getBoundingClientRect(), after=D.x>b.left+b.width/2; t.classList.add(after?'ph-mv-r':'ph-mv-l'); D.tg={ti:+t.dataset.i,after}; }
+    const r=document.getElementById('wo-ph'); if(r){ if(D.y<70) window.scrollBy(0,-14); else if(D.y>innerHeight-90) window.scrollBy(0,14); }   // 端に来たら画面を動かす
+  },{passive:false});
+  // 長押しのあと（並べ替え中）は、スマホの画面のスクロールと画像のメニューを止める
+  document.addEventListener('touchmove',e=>{ if(D&&D.on) e.preventDefault(); },{passive:false});
+  document.addEventListener('contextmenu',e=>{ if(D||(e.target.closest&&e.target.closest('#wo-ph .it img'))) e.preventDefault(); },true);
+  document.addEventListener('pointerup',e=>{ if(!D||e.pointerId!==D.id) return; const d=D; const tg=d.on&&d.tg; stop(); if(tg) woPhPlace(d.i,tg.ti,tg.after,tg.stg); },true);
+  document.addEventListener('pointercancel',e=>{ if(D&&e.pointerId===D.id) stop(); },true);
+})();
 // 12/8：写真をほかの工程へ移す（鈑金中に塗装の写真が入ったときなど）。選んでいる写真の1枚で押すと、選んだ写真をまとめて移す
 function woPhMove(i){
   const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p) return;
@@ -5743,8 +5787,8 @@ function woRenderPhotos(){
   const g=document.getElementById('wo-ph'); if(!g) return;
   try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id) _woPhNumber(jn,WO_PHOTOS); }catch(e){}
   try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id){ _woThumbSync(jn,WO_PHOTOS); _woHeadPhPaint(); } }catch(e){}
-  const _j=_woCurJob(); const _cv=_woPhFirst(_j,WO_PHOTOS); const one=(p,i,o)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><button type="button" class="cv${p===_cv?' on':''}" onclick="event.stopPropagation();woPhCover(${i})" aria-label="表紙にする" title="${p===_cv?'今の表紙（もう一度押すと、1枚目に戻す）':'この写真を表紙にする'}">${p===_cv?'★':'☆'}</button>${o&&o.prev?`<button type="button" class="od l" onclick="event.stopPropagation();woPhOrder(${i},-1)" aria-label="前へ" title="前へ（同じ工程の中で）">◀</button>`:''}${o&&o.next?`<button type="button" class="od r" onclick="event.stopPropagation();woPhOrder(${i},1)" aria-label="うしろへ" title="うしろへ（同じ工程の中で）">▶</button>`:''}<input value="${esc(p.tag||'')}" placeholder="${_woPhN(_j,p,i)}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
-  g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=_woPhStgList(_j,x.k); return L.length?`<div class="wo-ph-gh" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i],k)=>one(p,i,{prev:k>0,next:k<L.length-1})).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
+  const _j=_woCurJob(); const _cv=_woPhFirst(_j,WO_PHOTOS); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}" data-i="${i}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><button type="button" class="cv${p===_cv?' on':''}" onclick="event.stopPropagation();woPhCover(${i})" aria-label="表紙にする" title="${p===_cv?'今の表紙（もう一度押すと、1枚目に戻す）':'この写真を表紙にする'}">${p===_cv?'★':'☆'}</button><input value="${esc(p.tag||'')}" placeholder="${_woPhN(_j,p,i)}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
+  g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=_woPhStgList(_j,x.k); return L.length?`<div class="wo-ph-gh" data-k="${x.k}" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
   { const sb=document.getElementById('wo-ph-sent'); if(sb) sb.innerHTML=_woPhSentHtml(_j); }
   const ns=WOPS.jid===(_woCurJob()||{}).id?WO_PHOTOS.filter(p=>WOPS.sel.has(p.pid)).length:0;
