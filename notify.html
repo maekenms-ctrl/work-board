@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="cc4515de7f">
+<meta name="ark-ver" content="cc022eebdf">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -937,7 +937,7 @@ function start(){
       }
       if(ch.type === 'modified') return;                      // 送り状況の書き換えだけ
       const ts = tsOf(d.at) || Date.now();
-      if(first && ts < dayStart()) return;                      // 開いたときは今日（8:00以降）の分だけ
+      // 12/17：開いたときも、昨日からのコメントを全部入れる（8:00より前の分は「過去」に入る。前は今日の8:00以降だけで、閉じていた間のコメントが出なかった）
       if(S.events.some(x=>x.ref==='comments/'+id)) return;
       const mine = d.dev ? isMyDev(d.dev) : false;   // 同じアカウントを全員で使っているので、端末で見分ける
       // アカウント管理ができるまでは、送った端末も含めて全員の端末で鳴らす
@@ -946,6 +946,32 @@ function start(){
     });
     push(out, !first);
   }, F.query(F.collection(db,'comments'), F.where('date','>=',ymdAgo(1))));
+  // 12/17：閉じていた間（2〜6日前）の通知とコメントも、開いたときに1回だけ読んで「過去」に入れる
+  //  ・前に開いていた日（ark-ev-day）から昨日の前までだけ読む（毎日開いていれば何も読まない＝読む回数を増やさない）
+  //  ・通知の台帳は7日で消えるので、6日前まで
+  (async () => {
+    try{
+      const last = ls.get('ark-ev-day', ''), from0 = ymdAgo(6), to = ymdAgo(1);
+      const from = last && last > from0 ? last : from0;
+      if(from >= to){ ls.set('ark-ev-day', today()); return; }
+      const snap = await F.getDocs(F.query(F.collection(db,'comments'), F.where('date','>=',from), F.where('date','<',to)));
+      const out = [];
+      snap.forEach(doc => {
+        const id = doc.id, d = doc.data() || {};
+        if(d.deleted) return;
+        if(d.kind === 'ev'){
+          if(d.to || d.pushOnly || S.events.some(x => x.lid === id)) return;
+          out.push({src: d.src || 'wb', snd: d.snd || '', ic: d.ic || '🔔', c: d.c || '#0b57d0', ts: Date.parse(d.ts||'') || tsOf(d.at) || Date.now(), quiet: true, mine: isMyDev(d.dev),
+            t: d.t || '', d: d.d || '', key: d.key || {}, by: who(d.by), ref: d.ref || ('comments/'+id), jid: d.jid || '', lid: id});
+        } else if(!d.kind && d.text){
+          if(S.events.some(x => x.ref === 'comments/'+id)) return;
+          out.push({src:'msg', ic:'💬', c:'#0b57d0', ts: tsOf(d.at) || Date.now(), quiet: true, mine: false, t: d.text || '', d: '', key:{}, by: who(d.by), ref:'comments/'+id, id:'c-'+id});
+        }
+      });
+      ls.set('ark-ev-day', today());   // 読めたときだけ、読んだ日を覚える
+      if(out.length) push(out, false);   // 音は鳴らさない（live＝false）
+    }catch(e){ console.warn('閉じていた間の通知を読めませんでした', e); }
+  })();
 
   listen('estimates', (snap, first) => {
     const out = [];
