@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-<meta name="ark-ver" content="631bf0e3fb">
+<meta name="ark-ver" content="9dabeb47d2">
 <base target="_top">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#0b57d0">
@@ -132,6 +132,7 @@ if(/github\.io$/.test(location.hostname)){
   .evdel:hover{color:#c5221f}
   .evdel.ask{color:#fff;background:#c5221f;border-radius:12px;font-size:11px;font-weight:700;padding:2px 9px}
   .open.in{border-color:#ceead6;color:#137333}
+  .open.in.done{background:#e6f4ea;cursor:default}
   .ev .m br+.open{margin-left:0;margin-top:5px}
   .open{display:inline-block;border:1px solid #a8c7fa;background:#fff;color:#0b57d0;border-radius:14px;padding:2px 9px;margin-left:8px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;vertical-align:1px;text-decoration:none}
   .open:hover{background:#d3e3fd}
@@ -478,10 +479,17 @@ function renderPast(){
 }
 // アプリで開く
 const APP_URL = {wb:'https://maekenms-ctrl.github.io/work-board/index.html', est:'https://maekenms-ctrl.github.io/estimate-tool/'};
+// 12/21：入庫予定の車の作業指示（作業ボードと同じ見つけ方：番号が同じ → 表の行が同じ）
+const _pno = v => { const m = String(v||'').normalize('NFKC').match(/[0-9][0-9・.\-‐ー ]*$/); const d = m ? m[0].replace(/[^0-9]/g,'') : ''; return d.length>=2 ? (d.replace(/^0+/,'')||'0') : ''; };
+function jobOfSheet(sh){
+  const act = Object.values(S.jobs||{}).filter(j => j && !j.archived && !j.deleted), no = _pno(sh.num), key = (sh.tab||'')+'-'+(sh.row||'');
+  return (no ? act.find(j => _pno(j.plate) === no) : null) || (sh.row ? act.find(j => j.sheetKey === key) : null) || null;
+}
 function openBtn(e){
   if(e.src==='daily' && e.sh){
     const q = new URLSearchParams({sheet:'1', tab:e.sh.tab||'', row:String(e.sh.row||''), car:e.sh.car||'', num:e.sh.num||'', in:e.sh.in||''});
-    return `<br><a class="open" href="${APP_URL.wb}#${q}&act=open" target="_blank" rel="noopener">↗ 作業ボードで開く</a><a class="open in" href="${APP_URL.wb}#${q}&act=in" target="_blank" rel="noopener">✓ 入庫済にする</a>`;
+    const j = jobOfSheet(e.sh), done = !!(j && j.inChecked === true);   // 12/21：作業ボードでもう入庫済なら、ボタンの代わりに「入庫済」と出す
+    return `<br><a class="open" href="${APP_URL.wb}#${q}&act=open" target="_blank" rel="noopener">↗ 作業ボードで開く</a>${done ? '<span class="open in done">✓ 入庫済</span>' : `<a class="open in" href="${APP_URL.wb}#${q}&act=in" target="_blank" rel="noopener">✓ 入庫済にする</a>`}`;
   }
   if(e.src==='msg') return '';
   if(e.src==='sheet') return '';
@@ -864,6 +872,8 @@ function start(){
     const out = [];
     snap.docChanges().forEach(ch => { try{ jobChange(ch); }catch(e){ console.warn('作業指示の通知', ch.doc.id, e); } });
     push(out, !first);
+    // 12/21：入庫予定の通知の「入庫済にする／入庫済」を、作業ボードの今の状態に合わせて描き直す
+    if(S.events.some(e => e.src==='daily' && e.sh)){ clearTimeout(S._inRe); S._inRe = setTimeout(renderFeed, 300); }
     function jobChange(ch){
       const id = ch.doc.id, cur = ch.doc.data(), prev = S.jobs[id];
       if(cur && cur._sheet) return;   // 保存した「作業指示書」は作業指示ではないので通知しない
