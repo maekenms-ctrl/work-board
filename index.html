@@ -643,6 +643,8 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .yd-bar.show{display:flex;}
 .yd-bar .btn{min-height:36px;padding:4px 10px;}
 .yd-bar{flex-wrap:nowrap;padding:5px 8px;}
+.yd-bar:has(.yd-lcinfo){flex-wrap:wrap;}
+.yd-lcinfo{flex-basis:100%;color:#fff;font-size:14px;line-height:1.35;word-break:break-word;}
 .yd-bar .btn{white-space:nowrap;flex:0 0 auto;font-size:12px;padding:4px 8px;}
 .yd-bar>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
 .yd-edit{display:none;}
@@ -845,7 +847,11 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 @media(max-width:700px){ .yd-sp .sp-note{font-size:9.5px;padding:1px 3px;} }
 .yd-car.yd-lc.lout{border-style:dashed;border-color:#ffb020;}
 .yd-car.yd-lc.lout small{color:#ffb020;}
-.yd-car .lsh.lwait{color:#ffb020;font-size:9px;}
+/* 12/23：貸出予定の代車に、渡す相手の車種・番号を出す（狭い枠では、見出し・車種・番号を縦に並べる） */
+.yd-car .lfor{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:5px;min-width:0;max-width:100%;color:#fff;font-size:13px;font-weight:900;line-height:1.2;}
+.yd-car .lfor i{flex-basis:100%;font-style:normal;font-size:.8em;color:#ffb020;white-space:nowrap;}
+.yd-car .lfor em{font-style:normal;}
+.yd-car .lfor span{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .yd-car{position:relative;}
 .yd-car .lk{position:absolute;right:2px;top:2px;font-style:normal;font-size:10px;line-height:1;background:#111;color:#fff;border-radius:6px;padding:2px 4px;display:flex;gap:2px;align-items:center;max-width:60%;overflow:hidden;white-space:nowrap;}
 .yd-car .lk span{font-weight:800;overflow:hidden;text-overflow:ellipsis;}
@@ -859,6 +865,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .yd-sp.one>.yd-car .yd-left{margin-top:2px;}
 .yd-sp.one>.yd-car .yd-left i{font-size:clamp(7px,9cqh,9px);padding:1px 3px;}
 @container (max-height:58px){ .yd-sp.one>.yd-car small.nt{display:none;} .yd-sp.one>.yd-car .yd-left{display:none;} }
+@container (max-width:110px) and (max-height:58px){ .yd-sp.one>.yd-car.yd-lc .lfor span+.no{display:none;} .yd-sp.one>.yd-car.yd-lc .lfor{font-size:clamp(8px,20cqw,10px);line-height:1.05;} .yd-sp.one>.yd-car.yd-lc .lfor i{font-size:7px;line-height:1.05;} .yd-sp.one>.yd-car.yd-lc.lout{justify-content:flex-start;} }   /* スマホの小さい枠：車種を大きく。番号は駒を押すと上に出る */
 .yd-car .pn{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .yd-car small.cn{font-weight:800;opacity:.9;}
 .yd-car .cdue{display:none;}
@@ -886,7 +893,10 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
   .yd-sp.one>.yd-car small.os i{padding:.05em .2em;letter-spacing:-.04em;border-radius:.35em;}
   .yd-sp.one>.yd-car:not(.yd-lc)>*{flex-shrink:0;}
   .yd-sp.one>.yd-car.yd-lc small,.yd-sp.one>.yd-car.yd-lc .lnext{display:none;}
-  .yd-sp.one>.yd-car.yd-lc.lout .lsh.lwait{display:block;line-height:1.1;}
+  .yd-sp.one>.yd-car.yd-lc .lfor{display:block;font-size:clamp(7px,15cqw,10px);line-height:1.1;}
+  .yd-sp.one>.yd-car.yd-lc .lfor em{display:none;}
+  .yd-sp.one>.yd-car.yd-lc .lfor span{display:block;}
+  .yd-sp.one>.yd-car.yd-lc.lout .lnm{font-size:clamp(7px,17cqw,10px);}
   /* レンタカー・その他車両：名前を短くして、コメントを表示 */
   .yd-sp.one>.yd-car.yd-lc.xp .lnm{display:none;}
   .yd-sp.one>.yd-car.yd-lc.xp .lsh{display:block;color:var(--xc);font-size:clamp(8px,16cqw,11px);line-height:1.1;white-space:nowrap;}
@@ -1400,6 +1410,21 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   #tab-yard .yd-tray .card.fold .card-title{margin-bottom:0;}
 }
 @media(min-width:761px){ .yd-foldh .yd-fbtn{display:none;} }
+/* 12/23：広い画面では、未配置の車両とレンタカー・その他を配置図の横に置く（1100px〜は右に2つ、1500px〜は左右に1つずつ） */
+@media(min-width:1100px){
+  .yd-main{display:grid;grid-template-columns:minmax(0,1016px) minmax(220px,1fr);gap:0 14px;align-items:start;}
+  .yd-tray{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;}
+  .yd-main .yd-foldh{flex-wrap:wrap;}
+  .yd-main .yd-fhint{flex-basis:100%;font-weight:500;letter-spacing:0;}
+}
+@media(min-width:1500px){
+  .yd-main{grid-template-columns:minmax(220px,1fr) minmax(0,1016px) minmax(220px,1fr);}
+  .yd-tray{display:contents;}
+  .yd-main>.yd-mapcard{grid-column:2;grid-row:1;}
+  #yd-poolcard,#yd-lpoolcard{grid-row:1;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;}
+  #yd-poolcard{grid-column:1;}
+  #yd-lpoolcard{grid-column:3;}
+}
 .yd-fn{margin-left:6px;font-size:.9em;color:var(--accent);}
 /* 11/9：カメラを横向きにしたとき：映像を大きく、シャッターは右（右手の親指の所）に */
 @media (orientation:landscape) and (max-height:600px){
@@ -1510,7 +1535,8 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
       <button type="button" class="btn btn-primary" onclick="ydToggleEdit()">✓ 編集を終わる</button>
     </div>
   </div>
-  <div class="card">
+  <div class="yd-main">
+  <div class="card yd-mapcard">
     <div class="card-title"><span class="bar"></span>工場内の車両配置 <span id="yd-date" style="margin-left:auto;font-weight:600"></span></div>
     <div class="yd-scroll"><div class="yd-canvas" id="yd-canvas"></div></div>
     <div class="yd-legend" id="yd-legend" style="margin-top:10px"></div>
@@ -1521,8 +1547,9 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
     <div class="yd-pool" id="yd-pool"></div>
   </div>
   <div class="card" id="yd-lpoolcard">
-    <div class="card-title yd-foldh" onclick="ydFold('lpool')"><span class="bar"></span>駒<span class="yd-fn" id="yd-lpool-n"></span><span class="yd-fhint">（待機中の代車・レンタカー・その他車両）置き場所へスワイプ</span><span class="yd-fbtn"></span></div>
+    <div class="card-title yd-foldh" onclick="ydFold('lpool')"><span class="bar"></span>レンタカー・その他<span class="yd-fn" id="yd-lpool-n"></span><span class="yd-fhint">（待機中の代車・レンタカー・その他車両）置き場所へスワイプ</span><span class="yd-fbtn"></span></div>
     <div class="yd-pool" id="yd-lpool"></div>
+  </div>
   </div>
   </div>
 </div>
@@ -3578,7 +3605,7 @@ async function ydReturnLc(n){
   if(SEC.ok&&!SEC.key){ toast('ロックを解除してから操作してください'); return; }
   const b=_ydLcOut(n); if(!b){ ydRender(); return; }
   const who=b.name?`（${b.name}）`:'';
-  if(!await askConfirm(`${_lbLabel(n)}${who}を返却にしますか？\n駒は「待機中」の欄に戻ります`,'返却にする')) return;
+  if(!await askConfirm(`${_lbLabel(n)}${who}を返却にしますか？\n「レンタカー・その他」の欄（待機中）に戻ります`,'返却にする')) return;
   const t=_woToday(); YARD.lpos=YARD.lpos||{}; YARD.lret=YARD.lret||{};
   if(b.src==='sheet'){ YARD.lret[n]=t; _ydRetMark(n,b.id); }
   else {
@@ -3642,7 +3669,7 @@ function woSheetCheck(){
 async function woArchive(v){
   const j=_woCurJob(); if(!j) return;
   const L=v?woLoanerInfo(j):null;
-  if(v&&!await askConfirm(`納車済にしますか？\n${_woTitle(j)}\n（車両配置からも外れます${L?`。${/^レンタカー/.test(L.car)?_lbLabel(L.car)+'は返却にしてレンタカーの駒に':'代車（'+_lbLabel(L.car)+'）は返却にして紐づけを外し、駒の欄に戻'}します`:''}）`,'納車済にする')) return;
+  if(v&&!await askConfirm(`納車済にしますか？\n${_woTitle(j)}\n（車両配置からも外れます${L?`。${/^レンタカー/.test(L.car)?_lbLabel(L.car)+'は返却にしてレンタカーの駒に':'代車（'+_lbLabel(L.car)+'）は返却にして紐づけを外し、「レンタカー・その他」の欄に戻'}します`:''}）`,'納車済にする')) return;
   const m=v?_woReturnLoaner(j):'';
   j.archived=!!v; if(v){ j.slot=''; j.deliveredAt=new Date().toISOString(); j.deliveredDate=_woToday(); } else { j.sheetSeen=false; delete j.autoDelivered; delete j.deliveredDate; delete WSC.miss[j.id]; }   // 12/14：押した日を納車日（deliveredDate）として残す
   woTouch(j,true); woRenderAll(); toast((v?'納車済にしました':'作業中に戻しました')+(m?'。'+m:''),m?6000:3000);
@@ -5105,7 +5132,7 @@ async function woCheckIn(){
   const j=_woCurJob(); if(!j) return;
   const t=_woToday(), loan=j.loanerUse===true&&j.loanerCar, rent=loan&&/^レンタカー/.test(j.loanerCar);
   if(j.inChecked!==false){
-    if(!await askConfirm(`未入庫に戻しますか？\n${_woTitle(j)}${loan&&!rent?'\n（代車の駒は駒の欄に戻ります）':''}`,'未入庫に戻す')) return;
+    if(!await askConfirm(`未入庫に戻しますか？\n${_woTitle(j)}${loan&&!rent?'\n（代車は「レンタカー・その他」の欄に戻ります）':''}`,'未入庫に戻す')) return;
     j.inChecked=false; delete j.inAt; woTouch(j,true); woRenderAll(); toast('未入庫に戻しました'); return;
   }
   if(loan&&!await askConfirm(`入庫済にしますか？\n${_woTitle(j)}\n${rent?_lbLabel(j.loanerCar)+'を貸出中にします':'代車（'+_lbLabel(j.loanerCar)+'）を貸出中にします'}`,'入庫済にする')) return;
@@ -6085,7 +6112,8 @@ function _ydFit(){
       if(over()&&isPn&&!el.classList.contains('long')){ el.classList.add('long'); el.style.fontSize=''; fs=parseFloat(getComputedStyle(el).fontSize)||12; k=0; while(over()&&fs>6&&k++<20){ fs=Math.max(6,fs-0.5); el.style.fontSize=fs+'px'; } }
     });
     // 駒の中身全体が枠の下にはみ出すときは、全部の行を少しずつ小さくする
-    const els=[...car.querySelectorAll('.pn,small.cn,small.stl,small.sts,small.nt')].filter(e=>e.offsetParent);
+    const els=[...car.querySelectorAll('.pn,small.cn,small.stl,small.sts,small.nt,.lfor,.lout .lnm,.lout .lnext')].filter(e=>e.offsetParent);
+    els.forEach(e=>{ if(e.matches('.lfor,.lnm,.lnext')) e.style.fontSize=''; });
     let g=0; const cOver=()=>car.scrollHeight>car.clientHeight+1;
     while(cOver()&&g++<12){ let ch=false; els.forEach(e=>{ const f=parseFloat(getComputedStyle(e).fontSize)||10; if(f>6){ e.style.fontSize=Math.max(6,f-0.5)+'px'; ch=true; } }); if(!ch) break; }
     // 12/4：その他など（何台も置ける所）の駒が、置き場所の枠の下で切れるときも小さくする
@@ -6132,12 +6160,18 @@ function _ydLcNext(n){ if(YD_XPIECES.some(x=>x.n===n)) return null; if(typeof LB
   return _lbAll().filter(b=>!b.returned&&b.car===n&&b.from>t).sort((a,b)=>a.from<b.from?-1:a.from>b.from?1:0)[0]||null; }
 function _ydLcNextHtml(n){ const b=_ydLcNext(n); if(!b) return ''; const no=b.plate?_evPlateNum(b.plate):'';
   return `<b class="lnext">次 ${_woMD(b.from)}〜${b.open||!b.to||b.to===OPEN_END?'':_woMD(b.to)}${b.model||no?`<span>${esc([_evCarName(b.model||''),no].filter(Boolean).join(' '))}</span>`:''}</b>`; }
+// 12/23：代車の予約が、どの車のお客様のものか（車種・番号下4桁）。お客様名は出さない（カレンダーで手入力した予約の name は使わない）
+function _ydLcFor(b){ if(!b) return null; const no0=b.plate?_woPlateNo(b.plate):'';
+  const j=JOBS.find(x=>x.loanerBook===b.id||_cloudKey('wb-'+x.id)===b.id||'wb-'+x.id===b.id)||(no0&&JOBS.find(x=>!x.archived&&_woPlateNo(x.plate)===no0))||null;
+  const car=_evCarName(b.model||(j&&j.car)||''), no=_evPlateNum(b.plate||(j&&j.plate)||'');
+  return {car,no,text:[car,no].filter(Boolean).join(' ')||'車種未入力'}; }
 function _ydLcCars(){ return [...(typeof LOANER_CARS!=='undefined'?LOANER_CARS:[]),...YD_XPIECES]; }
 // 置き場所に置いた駒は、貸出中になっても残す（お客様の車を配置図に置いたときに消える）
 function _ydLcIn(sid){ const P=YARD.lpos||{}; return _ydLcCars().filter(c=>P[c.n]===sid); }
 function _ydLcHtml(c){
   const x=c.k&&YD_XKIND[c.k]; const memo=((YARD.pmemo||{})[c.n])||''; const out=!x&&_ydLcOut(c.n); const plan=!x&&!out&&_ydLcPlan(c.n); const pl=plan?(plan.from===_woToday()?'本日貸出予定':'貸出予定'):'';
-  return `<div title="${esc(x?(_ydPn(c.n)+(memo?'：'+memo:'')):c.n+(out?'（貸出予定・お客様の車待ち）':pl?'（'+pl+'・お客様の車待ち）':''))}" class="yd-car yd-lc${out||pl?' lout':''}${c.low?' low':''}${x?' xp':''}${YD.carSel==='lc:'+c.n?' sel':''}"${x?` style="--xc:${x.c}"`:''} data-lc="${esc(c.n)}" onclick="ydTapCar(event,'lc:${esc(c.n)}')"><span class="lnm"><i class="lic">${x?x.ic:'🔑'}</i> ${esc(_ydPn(c.n))}</span>${x?`<b class="lsh">${esc(_ydPn(c.n).replace('レンタカー','レンタ').replace('その他車両','その他'))}</b>`:''}<small class="${x&&memo?'lmemo':''}">${x?esc(memo||'タップでメモ'):out?'貸出予定・お客様の車待ち':pl?pl+'・お客様の車待ち':'代車・待機中'}</small>${x?'':_ydLcNextHtml(c.n)}${out?'<b class="lsh lwait">貸出予定</b>':pl?`<b class="lsh lwait">${pl==='本日貸出予定'?'本日貸出':'貸出予定'}</b>`:''}</div>`;
+  const bk=out||plan, fr=bk?_ydLcFor(bk):null, wl=out?'貸出予定':pl;   // 12/23：「お客様の車待ち」の代わりに、渡す相手の車種・番号を出す
+  return `<div title="${esc(x?(_ydPn(c.n)+(memo?'：'+memo:'')):c.n+(fr?'（'+wl+'：'+fr.text+'）':''))}" class="yd-car yd-lc${out||pl?' lout':''}${c.low?' low':''}${x?' xp':''}${YD.carSel==='lc:'+c.n?' sel':''}"${x?` style="--xc:${x.c}"`:''} data-lc="${esc(c.n)}" onclick="ydTapCar(event,'lc:${esc(c.n)}')"><span class="lnm"><i class="lic">${x?x.ic:'🔑'}</i> ${esc(_ydPn(c.n))}</span>${x?`<b class="lsh">${esc(_ydPn(c.n).replace('レンタカー','レンタ').replace('その他車両','その他'))}</b>`:''}${fr?`<b class="lfor"><i>${wl.replace('予定','')}<em>予定</em> ▶</i>${fr.car?`<span>${esc(fr.car)}</span>`:''}${fr.no||!fr.car?`<span class="no">${esc(fr.no||fr.text)}</span>`:''}</b>`:`<small class="${x&&memo?'lmemo':''}">${x?esc(memo||'タップでメモ'):'代車・待機中'}</small>`}${x?'':_ydLcNextHtml(c.n)}</div>`;
 }
 function ydPieceMemo(n,v){ YARD.pmemo=YARD.pmemo||{}; if(v) YARD.pmemo[n]=v; else delete YARD.pmemo[n]; _ydChanged();
   document.querySelectorAll('.yd-lc[data-lc]').forEach(e=>{ if(e.dataset.lc===n){ const sm=e.querySelector('small'); if(sm) sm.textContent=v||'タップでメモ'; } }); }
@@ -6174,7 +6208,7 @@ function ydRender(){
     { const n=document.getElementById('yd-lpool-n'); if(n) n.textContent=locked?'':`待機${wait.length}・貸出${out.length}`; }
     lp.classList.toggle('target',!!YD.carSel&&!YD.edit);
     lp.onclick=e=>{ if(e.target===lp&&YD.carSel) ydMove(YD.carSel,''); };
-    lp.innerHTML=locked?'<span class="sg-note">ロック中です</span>':(wait.length?wait.map(_ydLcHtml).join(''):'<span class="sg-note">置き場所に置いていない駒はありません</span>')
+    lp.innerHTML=locked?'<span class="sg-note">ロック中です</span>':(wait.length?wait.map(_ydLcHtml).join(''):'<span class="sg-note">ここに待機中の車はありません</span>')
       +(out.length?`<div class="yd-lout">貸出中（タップで返却）：${out.map(c=>{ const b=_ydLcOut(c.n); const uj=LJ[c.n]; return `<button type="button" class="yd-lret" onclick="ydReturnLc('${esc(c.n)}')">${esc(c.n)}<small>〜${b.to==='9999-12-31'?'返却未定':_woMD(b.to)}${uj?' ・ '+esc([uj.car,_woPlateShort(uj.plate)].filter(Boolean).join(' ')):''}</small></button>`; }).join('')}</div>`:'')
       +(typeof LB!=='undefined'&&!LB.live?'<div class="sg-note" style="flex-basis:100%;margin:4px 0 0">チーム共有にログインすると、代車カレンダーと連動して貸出中の代車が分かります</div>':'');
   }
@@ -6199,7 +6233,8 @@ function _ydRenderBar(){
   bar.dataset.for=String(YD.carSel||'');
   if(YD.carSel&&String(YD.carSel).startsWith('lc:')&&!YD.edit){ const n=YD.carSel.slice(3); bar.classList.add('show');
     const xp=YD_XPIECES.find(x=>x.n===n); const xk=xp&&YD_XKIND[xp.k];
-    bar.innerHTML=`<span>${xk?xk.ic+' '+esc(_ydPn(n)):'🔑 代車 '+esc(n)}：置き場所をタップ</span>${xk?`<input id="yd-pm" class="wo-search" style="flex:1;min-width:160px" value="${esc((YARD.pmemo||{})[n]||'')}" placeholder="${xp.k==='rent'?'メモ':'メモ'}" oninput="ydPieceMemo('${esc(n)}',this.value)" onblur="setTimeout(ydRender,0)">`:''}<span style="flex:1"></span>${(YARD.lpos||{})[n]?`<button type="button" class="btn" onclick="ydMove('lc:${esc(n)}','')">置き場所から外す</button>`:''}<button type="button" class="btn" onclick="YD.carSel=null;ydRender()">やめる</button>`; return; }
+    const bk=!xk&&(_ydLcOut(n)||_ydLcPlan(n)), nx=!xk&&_ydLcNext(n), info=[bk?`${_ydLcOut(n)?'貸出予定':bk.from===_woToday()?'本日貸出予定':'貸出予定'}：${_ydLcFor(bk).text}（${_woMD(bk.from)}〜${_lbTo(bk.to)}）`:'', nx?`次：${_ydLcFor(nx).text}（${_woMD(nx.from)}〜${_lbTo(nx.to)}）`:''].filter(Boolean);   // 12/23：スマホでも、押せば貸出先の車種・番号・期間が全部読める
+    bar.innerHTML=`${info.length?`<div class="yd-lcinfo">${info.map(t=>`<div>${esc(t)}</div>`).join('')}</div>`:''}<span>${xk?xk.ic+' '+esc(_ydPn(n)):'🔑 代車 '+esc(n)}：置き場所をタップ</span>${xk?`<input id="yd-pm" class="wo-search" style="flex:1;min-width:160px" value="${esc((YARD.pmemo||{})[n]||'')}" placeholder="${xp.k==='rent'?'メモ':'メモ'}" oninput="ydPieceMemo('${esc(n)}',this.value)" onblur="setTimeout(ydRender,0)">`:''}<span style="flex:1"></span>${(YARD.lpos||{})[n]?`<button type="button" class="btn" onclick="ydMove('lc:${esc(n)}','')">置き場所から外す</button>`:''}<button type="button" class="btn" onclick="YD.carSel=null;ydRender()">やめる</button>`; return; }
   const j=YD.carSel&&_woJob(YD.carSel);
   if(!j||YD.edit){ bar.classList.remove('show'); bar.innerHTML=''; return; }
   bar.classList.add('show');
