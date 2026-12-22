@@ -1410,20 +1410,84 @@ input[type=date]::-webkit-calendar-picker-indicator,input[type=time]::-webkit-ca
   #tab-yard .yd-tray .card.fold .card-title{margin-bottom:0;}
 }
 @media(min-width:761px){ .yd-foldh .yd-fbtn{display:none;} }
-/* 12/23：広い画面では、未配置の車両とレンタカー・その他を配置図の横に置く（1100px〜は右に2つ、1500px〜は左右に1つずつ） */
-@media(min-width:1100px){
-  .yd-main{display:grid;grid-template-columns:minmax(0,1016px) minmax(220px,1fr);gap:0 14px;align-items:start;}
-  .yd-tray{position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;}
+/* 12/23：広い画面では、未配置の車両とレンタカー・その他を配置図の横に置く（1000px〜は右に2つ、1500px〜は左右に1つずつ） */
+@media(min-width:1000px){
+  .yd-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,250px);gap:0 12px;align-items:start;}
   .yd-main .yd-foldh{flex-wrap:wrap;}
   .yd-main .yd-fhint{flex-basis:100%;font-weight:500;letter-spacing:0;}
 }
 @media(min-width:1500px){
-  .yd-main{grid-template-columns:minmax(220px,1fr) minmax(0,1016px) minmax(220px,1fr);}
+  .yd-main{grid-template-columns:minmax(220px,300px) minmax(0,1fr) minmax(220px,300px);}
   .yd-tray{display:contents;}
   .yd-main>.yd-mapcard{grid-column:2;grid-row:1;}
-  #yd-poolcard,#yd-lpoolcard{grid-row:1;position:sticky;top:64px;max-height:calc(100vh - 76px);overflow-y:auto;}
+  #yd-poolcard,#yd-lpoolcard{grid-row:1;}
   #yd-poolcard{grid-column:1;}
   #yd-lpoolcard{grid-column:3;}
+}
+/* 12/23：広い画面では、配置図の全体を1画面に収める（スクロールしない）。高さ --ydh は _ydSizeCanvas が決める。レイアウト編集中は付けない */
+#tab-yard.active.yd-fit{display:flex;flex-wrap:wrap;gap:0 12px;margin-top:-8px;}
+.yd-fit>*{flex:0 0 100%;min-width:0;}
+.yd-fit>.wo-top{flex:1 1 auto;margin-bottom:8px;}
+.yd-fit>.yd-filter{flex:0 1 auto;margin-bottom:8px;}
+.yd-fit>.yd-main{height:var(--ydh,700px);grid-template-rows:minmax(0,1fr);}
+.yd-fit .yd-mapcard{height:100%;margin:0;padding:8px;display:flex;flex-direction:column;min-width:0;}
+.yd-fit .yd-mapcard .card-title{margin-bottom:5px;}
+.yd-fit .yd-scroll{flex:1 1 0;min-height:0;overflow:hidden;}
+.yd-fit .yd-canvas{height:100%;min-width:0;max-width:none;}
+.yd-fit .yd-legend{margin-top:5px!important;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;font-size:10px;flex:none;}
+.yd-fit .yd-legend>*{flex:none;}
+.yd-fit .yd-tray{max-height:100%;overflow-y:auto;}
+.yd-fit .yd-tray .card{padding:10px;margin-bottom:10px;max-height:100%;overflow-y:auto;}
+/* 選んだ車の案内は、配置図がずれないように画面の上へ重ねて出す */
+.yd-fit>.yd-bar{position:fixed;top:8px;left:16px;right:16px;z-index:60;box-shadow:0 6px 18px rgba(0,0,0,.6);}
+.yd-fit .yd-lcinfo{flex-basis:auto;}
+/* 横長の低い枠：車種と依頼元、番号と工程を横に並べて、文字を小さくしすぎない */
+/* 何台も置ける枠（その他）：2列に並べる。3台以上なら2段に収める */
+.yd-fit .yd-sp:not(.one)>.yd-car{width:calc(50% - 2px);flex:0 0 auto;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car){gap:2px 4px;padding-bottom:2px;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car{height:calc(50% - 1px);overflow:hidden;flex-flow:row wrap;align-content:center;justify-content:flex-start;gap:0 4px;padding:0 3px;border-width:1px;font-size:10px;line-height:1.1;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car>:is(.pr,.pn){flex:0 0 100%;gap:0;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car small{font-size:8px;line-height:1.1;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car small.os{font-size:9px;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car .yd-left{margin:0;gap:2px;}
+.yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car .yd-left i{font-size:7px;padding:1px 2px;}
+.yd-fit>.wo-top{min-width:0;flex-wrap:nowrap;}
+.yd-fit>.wo-top .btn{flex:none;}
+.yd-fit>.wo-top .wo-badge{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+/* 低い画面（ノートパソコン・横向きのタブレット）：見出しなどを省いて、配置図を高くする */
+@media(min-width:1000px) and (max-height:820px){
+  .yd-fit>.wo-top{flex:1 1 0;gap:6px;}
+  .yd-fit>.wo-top .btn{padding-left:9px;padding-right:9px;font-size:12px;}
+  .yd-fit>.yd-filter{flex:none;}
+  .yd-fit>.yd-filter .sg-note,.yd-fit .yd-mapcard .card-title,.yd-fit .yd-legend,.yd-fit .yd-fhint{display:none;}
+  .yd-fit .yd-mapcard{padding:5px;}
+  .yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car>.pr{flex-direction:row;align-items:center;gap:3px;}
+  .yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car>.pr .pn{flex:1 1 0;}
+  .yd-fit .yd-sp:not(.one):has(>.yd-car~.yd-car~.yd-car)>.yd-car>.pr small.os{flex:0 0 auto;font-size:8px;}
+}
+@media(min-width:1000px) and (max-width:1199px) and (max-height:820px){ .yd-fit>.wo-top .btn{padding-left:6px;padding-right:6px;font-size:11px;} .yd-fit>.yd-filter .selbtn{padding-left:6px;padding-right:6px;font-size:11px;} }
+@container (min-width:90px) and (max-height:100px){
+  .yd-fit .yd-sp.one>.yd-car{flex-flow:row wrap;justify-content:flex-start;align-content:center;align-items:center;gap:2px 6px;font-size:16px;}
+  .yd-fit .yd-sp.one>.yd-car .pr{flex:0 0 100%;flex-direction:row;align-items:center;gap:6px;}
+  .yd-fit .yd-sp.one>.yd-car>.pn{flex:0 0 100%;}
+  .yd-fit .yd-sp.one>.yd-car .pr .pn{flex:1 1 0;font-size:clamp(9px,calc((100cqw - 26px) * .62 / var(--w,4)),18px);}
+  .yd-fit .yd-sp.one>.yd-car .pr small.os{flex:0 0 34%;font-size:clamp(8px,calc((100cqw - 26px) * .28 / var(--ow,4)),14px);}
+  .yd-fit .yd-sp.one>.yd-car small{font-size:11px;}
+  .yd-fit .yd-sp.one>.yd-car .yd-left{margin-top:0;}
+  .yd-fit .yd-sp.one>.yd-car small.nt{flex:0 1 auto;margin:0;}
+  .yd-fit .yd-sp.one>.yd-car .lfor{flex:0 0 100%;}
+  .yd-fit .yd-sp.one>.yd-car .lfor i{flex-basis:auto;}
+  .yd-fit .yd-sp.one>.yd-car .lnext{flex:0 0 100%;margin:0;}
+  .yd-fit .yd-sp.one>.yd-car .lnext span{display:inline;margin-left:5px;}
+}
+@container (min-width:90px) and (max-height:70px){
+  .yd-fit .yd-sp.one>.yd-car{gap:1px 5px;font-size:14px;padding:1px 4px;}
+  .yd-fit .yd-sp.one>.yd-car .pr .pn{font-size:clamp(9px,calc((100cqw - 22px) * .62 / var(--w,4)),15px);}
+  .yd-fit .yd-sp.one>.yd-car .pr small.os{font-size:clamp(8px,calc((100cqw - 22px) * .28 / var(--ow,4)),12px);}
+  .yd-fit .yd-sp.one>.yd-car small{font-size:9px;}
+  .yd-fit .yd-sp.one>.yd-car .lfor{font-size:11px;}
+  .yd-fit .yd-sp.one>.yd-car .yd-left{display:flex;gap:2px;}
+  .yd-fit .yd-sp.one>.yd-car .yd-left i{font-size:7px;padding:1px 2px;}
 }
 .yd-fn{margin-left:6px;font-size:.9em;color:var(--accent);}
 /* 11/9：カメラを横向きにしたとき：映像を大きく、シャッターは右（右手の親指の所）に */
@@ -6112,8 +6176,8 @@ function _ydFit(){
       if(over()&&isPn&&!el.classList.contains('long')){ el.classList.add('long'); el.style.fontSize=''; fs=parseFloat(getComputedStyle(el).fontSize)||12; k=0; while(over()&&fs>6&&k++<20){ fs=Math.max(6,fs-0.5); el.style.fontSize=fs+'px'; } }
     });
     // 駒の中身全体が枠の下にはみ出すときは、全部の行を少しずつ小さくする
-    const els=[...car.querySelectorAll('.pn,small.cn,small.stl,small.sts,small.nt,.lfor,.lout .lnm,.lout .lnext')].filter(e=>e.offsetParent);
-    els.forEach(e=>{ if(e.matches('.lfor,.lnm,.lnext')) e.style.fontSize=''; });
+    const els=[...car.querySelectorAll('.pn,small.cn,small.stl,small.sts,small.nt,.lfor,.lout .lnm,.lout .lnext,.yd-fit small.os')].filter(e=>e.offsetParent);
+    els.forEach(e=>{ if(e.matches('.lfor,.lnm,.lnext,small.os')) e.style.fontSize=''; });
     let g=0; const cOver=()=>car.scrollHeight>car.clientHeight+1;
     while(cOver()&&g++<12){ let ch=false; els.forEach(e=>{ const f=parseFloat(getComputedStyle(e).fontSize)||10; if(f>6){ e.style.fontSize=Math.max(6,f-0.5)+'px'; ch=true; } }); if(!ch) break; }
     // 12/4：その他など（何台も置ける所）の駒が、置き場所の枠の下で切れるときも小さくする
@@ -6224,6 +6288,10 @@ function ydRender(){
 // 10) 配置図の高さ：いちばん下の置き場所までにする（下の空いた行は出さない）。配置を直しているときは全部（24行）出す
 function _ydRowsNow(){ if(YD.edit) return YD_ROWS; const b=Math.max(0,...YARD.spaces.map(s=>(+s.y||0)+(+s.h||0))); return Math.min(YD_ROWS,Math.max(4,Math.ceil(b))); }
 function _ydSizeCanvas(){ const cv=document.getElementById('yd-canvas'); if(!cv) return; const R=_ydRowsNow();
+  { const tab=document.getElementById('tab-yard'), main=tab.querySelector('.yd-main'), fit=window.innerWidth>=1000&&window.innerHeight>=560&&!YD.edit; tab.classList.toggle('yd-fit',fit);   // 12/23：広い画面は1画面に収める
+    if(fit){ if(main.offsetParent) main.style.setProperty('--ydh',Math.max(420,window.innerHeight-Math.ceil(main.getBoundingClientRect().top+window.scrollY)-parseFloat(getComputedStyle(document.body).paddingBottom||0))+'px');
+      cv.style.aspectRatio='auto'; cv.style.backgroundSize='';
+      cv.querySelectorAll('.yd-sp[data-sp]').forEach(el=>{ const sp=YARD.spaces.find(x=>x.id===el.dataset.sp); if(sp){ el.style.top=sp.y/R*100+'%'; el.style.height=sp.h/R*100+'%'; } }); return; } }
   cv.style.aspectRatio=''; const ar=String(getComputedStyle(cv).aspectRatio||'24 / 34').split('/').map(x=>parseFloat(x)); const H=ar.length>1&&ar[1]>0?ar[1]*24/(ar[0]||24):34;   // 画面の幅ごとの比率（スマホは縦長）を使う
   cv.style.aspectRatio=`24/${(H*R/YD_ROWS).toFixed(3)}`; cv.style.backgroundSize=`calc(100%/${YD_COLS}) calc(100%/${R})`;
   cv.querySelectorAll('.yd-sp[data-sp]').forEach(el=>{ const sp=YARD.spaces.find(x=>x.id===el.dataset.sp); if(sp){ el.style.top=sp.y/R*100+'%'; el.style.height=sp.h/R*100+'%'; } }); }
