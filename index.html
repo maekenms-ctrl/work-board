@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="c654694d5c">
+<meta name="ark-ver" content="bad5e659fe">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -1090,7 +1090,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .m-back .m-secs button.on{background:var(--accent,#e4ff1a);border-color:var(--accent,#e4ff1a);color:#111;}
 @media(max-width:899px){
   .wo-qkb{display:block;} .wo-qwrap .wo-search{padding-right:64px;}
-  body.m-carv .title-row{display:none;}
+  body.m-carv:not(.yd-on) .title-row{display:none;}   /* 12/22：車を開いたまま配置図へ行くと「一覧に戻る」「🎤 話す」が消え、丸い 🎤 が「畳む」に重なっていたのを直した */
   body.m-carv #tab-wo{padding-top:4px;}
 }
 @media(max-width:760px){
@@ -6141,10 +6141,10 @@ function _ydLcHtml(c){
 }
 function ydPieceMemo(n,v){ YARD.pmemo=YARD.pmemo||{}; if(v) YARD.pmemo[n]=v; else delete YARD.pmemo[n]; _ydChanged();
   document.querySelectorAll('.yd-lc[data-lc]').forEach(e=>{ if(e.dataset.lc===n){ const sm=e.querySelector('small'); if(sm) sm.textContent=v||'タップでメモ'; } }); }
-// 11/25：縦の画面（幅760px以下）で、未配置の車両・駒の欄を畳む。畳んだかどうかはこの端末に覚える
-let YD_FOLD={}; try{ YD_FOLD=JSON.parse(localStorage.getItem('yd-fold')||'{}')||{}; }catch(e){ YD_FOLD={}; }
+// 11/25：縦の画面（幅760px以下）で、未配置の車両・駒の欄を畳む。12/22：配置図を開くたびに、畳んだ状態から始める（端末には覚えない）
+let YD_FOLD={pool:true,lpool:true};
 function _ydFoldPaint(){ [['pool','yd-poolcard'],['lpool','yd-lpoolcard']].forEach(([k,id])=>{ const c=document.getElementById(id); if(c) c.classList.toggle('fold',!!YD_FOLD[k]); }); }
-function ydFold(k){ if(window.innerWidth>760) return; YD_FOLD[k]=!YD_FOLD[k]; try{ localStorage.setItem('yd-fold',JSON.stringify(YD_FOLD)); }catch(e){} _ydFoldPaint(); }
+function ydFold(k){ if(window.innerWidth>760) return; YD_FOLD[k]=!YD_FOLD[k]; _ydFoldPaint(); }
 function ydRender(){
   // 車を指で動かしている最中は描き直さない（描き直すと、指の下の車が入れ替わって、離しても置けない・固まることがある。11/7）
   if(YD.cd){ YD._rpend=true; return; }
@@ -6280,7 +6280,7 @@ async function _ydMoveJob(jid,sid){
   else toast((s?`${_woTitle(j)} を「${s.name}」へ移動しました`:'配置から外しました')+(mm.length?'。'+mm.join('。'):''),mm.length?5500:3000);
   woRenderList(); ydRender(); if(WO_CUR===jid) woRenderDetail();
 }
-function ydLocate(jid){ YD.carSel=jid; _woGoTab('yard'); ydRender(); const el=document.querySelector(`.yd-car[data-job="${jid}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'center',inline:'center'}); }
+function ydLocate(jid){ YD.carSel=jid; _woGoTab('yard'); { const j=_woJob(jid); if(j&&!YARD.spaces.some(s=>s.id===j.slot)) YD_FOLD.pool=false; } ydRender(); const el=document.querySelector(`.yd-car[data-job="${jid}"]`); if(el) el.scrollIntoView({behavior:'smooth',block:'center',inline:'center'}); }
 function ydToggleEdit(){ YD.edit=!YD.edit; YD.sel=null; YD.carSel=null; document.getElementById('yd-edit').classList.toggle('show',YD.edit); document.getElementById('yd-edit-btn').textContent=YD.edit?'✓ 編集を終わる':'✏️ レイアウト編集'; ydRender(); }
 function _ydRenderEditForm(){
   const f=document.getElementById('yd-edit-form'); if(!f) return;
@@ -6653,6 +6653,7 @@ function lbRenderCars(){
 // ─── 起動 ─────────────────────────────────────────
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click',()=>{
+    if(btn.dataset.tab==='yard'&&!btn.classList.contains('active')) YD_FOLD={pool:true,lpool:true};
     document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active');
     document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
     const el=document.getElementById('tab-'+btn.dataset.tab); if(el) el.classList.add('active');
