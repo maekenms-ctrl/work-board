@@ -604,15 +604,36 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .pc-grid .pc-cap{font-size:12px;padding:3px 6px;}
 .sh-lbox .pc-grid{flex:1 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content;overscroll-behavior:contain;}   /* 12/15：写真が多いとき、写真の所だけスクロールする（前は下が切れてスクロールしなかった） */
 @media(max-width:899px){ .ph-btns .ph-pc{display:none;} }
-.wo-ph .mv{position:absolute;left:4px;bottom:36px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(37,99,235,.9);color:#fff;font-size:15px;font-weight:900;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}
-.wo-ph .cv{position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(60,60,60,.75);color:#fff;font-size:17px;cursor:pointer;z-index:2;touch-action:manipulation;line-height:1;padding:0;}   /* 12/17：☆＝表紙にする */
-.wo-ph .cv.on{background:#f9ab00;color:#fff;}
 .wo-ph img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}   /* 12/17：長押しで並べ替え（画像のメニューを出さない） */
 .wo-ph .it.ph-mv-on{opacity:.35;outline:2px dashed var(--accent);outline-offset:-2px;}
 .wo-ph .it.ph-mv-l{box-shadow:-5px 0 0 var(--accent);} .wo-ph .it.ph-mv-r{box-shadow:5px 0 0 var(--accent);}
 .wo-ph-gh.ph-mv-gh{outline:2px dashed var(--accent);}
 .ph-mv-ghost{position:fixed;z-index:9700;width:110px;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:3px solid var(--accent);box-shadow:0 8px 24px rgba(0,0,0,.5);pointer-events:none;transform:translate(-50%,-60%) rotate(-3deg);opacity:.92;}
-.wo-ph .x{position:absolute;top:4px;right:4px;width:36px;height:36px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(200,30,30,.85);color:#fff;font-size:16px;font-weight:700;cursor:pointer;z-index:2;touch-action:manipulation;}
+/* 12/23：写真の上にはボタンを重ねない。番号・工程の移動・削除は、写真の下の段にまとめる（前のメモの場所） */
+#wo-ph .it{display:flex;flex-direction:column;border-width:2px;}
+#wo-ph .it.uns{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.45);}
+#wo-ph .it.snt{border-color:#22a06b;}
+#wo-ph .ph-st{font-size:12px;font-weight:900;line-height:1;padding:4px 0;text-align:center;}
+#wo-ph .uns .ph-st{background:#f59e0b;color:#111;}
+#wo-ph .snt .ph-st{background:rgba(34,160,107,.22);color:#4ade80;}
+#wo-ph .ph-tg{font-size:11px;padding:3px 6px 0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#wo-ph .ph-ft{display:flex;align-items:center;gap:6px;padding:4px 5px;margin-top:auto;}
+#wo-ph .ph-ft b{flex:1;font-size:14px;padding-left:2px;}
+#wo-ph .ph-ft button{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:var(--surface3);color:var(--text);font-size:15px;font-weight:800;cursor:pointer;padding:0;line-height:1;touch-action:manipulation;}
+#wo-ph .ph-ft .mv{color:#93c5fd;} #wo-ph .ph-ft .x{color:#ff7b7b;}
+#wo-ph .ph-fav{position:absolute;top:4px;left:4px;font-size:20px;line-height:1;color:#ffc21a;text-shadow:0 0 3px #000,0 0 3px #000;pointer-events:none;}
+.pc-cap .un{color:#f59e0b;font-weight:900;}
+.wo-pv .pv-fav{position:absolute;left:10px;top:calc(12px + env(safe-area-inset-top));height:44px;padding:0 10px;border-radius:22px;border:1px solid rgba(255,255,255,.35);background:rgba(0,0,0,.55);color:#fff;font-size:12.5px;font-weight:800;font-family:inherit;cursor:pointer;}
+.wo-pv .pv-fav.on{background:#f9ab00;border-color:#f9ab00;color:#111;}
+/* 12/23：カメラの前に、どの工程の写真かを選ぶ */
+.ph-ask .cf-box{max-width:440px;width:100%;max-height:92vh;overflow-y:auto;}
+.ph-ask h3{font-size:18px;font-weight:900;margin:0 0 2px;} .ph-ask .car{font-size:13px;color:var(--muted);margin-bottom:12px;}
+.ph-ask .ls{display:grid;gap:8px;}
+.ph-ask .k{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:12px;border:2px solid var(--border);border-left:12px solid var(--sc);background:var(--surface2);color:var(--text);font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation;}
+.ph-ask .k>span{flex:1;min-width:0;} .ph-ask .k b{display:block;font-size:17px;font-weight:900;} .ph-ask .k small{display:block;font-size:11.5px;color:var(--muted);line-height:1.35;}
+.ph-ask .k i{font-style:normal;font-size:12px;font-weight:800;color:var(--muted);white-space:nowrap;}
+.ph-ask .k.now{border-color:var(--sc);background:color-mix(in srgb,var(--sc) 20%,var(--surface2));}
+.ph-ask .k .nw{display:inline-block;background:var(--sc);color:#111;font-size:12px;font-weight:900;border-radius:99px;padding:1px 9px;margin-left:8px;vertical-align:2px;}
 .wo-acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px;}
 .wo-acts .btn{justify-content:center;min-height:46px;}
 .btn.danger{color:#ff6b6b;}
@@ -2084,7 +2105,6 @@ function _woPhStgPaint(){
   if(box) box.innerHTML=PL.map(x=>`<button type="button" class="wo-stg${x.k===sel?' on':''}${x.k===now?' now':''}" style="--sc:${x.c}" onclick="woPhPick('${x.k}')">${x.k===now?'<span class="nw">👉 今</span>':''}<span class="nm">${x.n}</span><b>${c[x.k]||0}枚</b></button>`).join('');
   const g=document.getElementById('wo-ph-guide');
   if(g) g.innerHTML=`今は <b style="color:${(WO_PH_STG.find(x=>x.k===now)||{}).c}">「${esc(nowN)}」</b> の写真の番です。${sel!==now?`<br>いまは <b>「${esc(selN)}」</b> に入れる設定です（👉 今 を押すと戻ります）。`:'撮った写真は、ここに入ります。'}${_woPhHint(j,sel)?`<br><span style="color:var(--muted)">📷 ${esc(_woPhHint(j,sel))}</span>`:''}`;
-  document.querySelectorAll('.cq-stg').forEach(el=>{ el.textContent=`${selN}の写真を撮る`; });
   const need=!(c[now]>0);
   const h=document.querySelector('#wo-detail .wo-sec[data-sec="photo"]');
   if(h){ h.classList.toggle('ph-need',need); h.classList.toggle('ph-ok',!need); }
@@ -3849,7 +3869,21 @@ function arkCamCtl(box,video,stream){
 const WOCAM={stream:null,n:0,jid:null};
 // ARK（作業ボード＋通知）の中で開いているとき、上の段（作業ボード・ARK通知・🔔）を隠して画面いっぱいにする
 function _woFull(on){ try{ if(window.parent!==window) window.parent.postMessage({ark:'full',on:!!on},location.origin); }catch(e){} }
-async function woCamOpen(){
+// 12/23：カメラの前に「どの工程の写真か」を選んでもらう（今の工程に印）。選んだら go() でカメラを開く
+function _woPhAsk(go){
+  const j=_woCurJob(); if(!j) return; document.querySelector('.ph-ask')?.remove();
+  const now=_woPhNow(j), L=_woPhList(j), c=WO_PHOTOS_FOR===j.id&&WOPH.loaded===j.id?_woPhCounts(j):null;
+  const ov=document.createElement('div'); ov.className='cf-ov ph-ask'; ov.style.zIndex=9600;
+  ov.innerHTML=`<div class="cf-box"><h3>📷 どの工程の写真を撮りますか？</h3><div class="car">${esc([j.car,j.plate].filter(Boolean).join(' ')||_woTitle(j))}</div>
+    <div class="ls">${L.map(x=>`<button type="button" class="k${x.k===now?' now':''}" data-k="${x.k}" style="--sc:${x.c}"><span><b>${esc(x.n)}${x.k===now?'<span class="nw">👉 今ここ</span>':''}</b>${_woPhHint(j,x.k)?`<small>${esc(_woPhHint(j,x.k))}</small>`:''}</span>${c?`<i>${c[x.k]||0}枚</i>`:''}</button>`).join('')}</div>
+    <div class="cf-btns" style="grid-template-columns:1fr;margin-top:12px"><button type="button" class="btn ph-ask-x">やめる</button></div></div>`;
+  ov.querySelector('.ph-ask-x').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
+  ov.querySelectorAll('.k').forEach(b=>b.onclick=()=>{ ov.remove(); if((_woCurJob()||{}).id!==j.id) return; woPhPick(b.dataset.k); go(); });
+  document.body.appendChild(ov);
+}
+function woCamOpen(){ _woPhAsk(_woCamStart); }
+function woCamNative(){ _woPhAsk(()=>{ const n=document.getElementById('wo-cam-native'); if(n) n.click(); }); }
+async function _woCamStart(){
   const j=_woCurJob(); if(!j) return;
   const have=(await woPhotosGet(j.id)).length; if(have>=WO_PHOTO_MAX){ toast(`写真は最大${WO_PHOTO_MAX}枚までです`); return; }
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ const n=document.getElementById('wo-cam-native'); if(n) n.click(); return; }
@@ -3932,7 +3966,7 @@ function woPhotoSavePC(){
   const draw=()=>{ ov.innerHTML=`<div class="cf-box sh-lbox" style="max-width:820px;width:100%"><div class="est-head"><b>💾 写真をPCに保存（${sel.size}／${ph.length}枚を選択中）</b><button type="button" class="btn pc-x">閉じる</button></div>
     <div class="sg-note" style="margin:8px 0">クリック＝その1枚だけ／<b>Ctrl＋クリック</b>＝1枚ずつ足す・外す／<b>Shift＋クリック</b>＝まとめて選ぶ。${canDir?'「フォルダーを選んで保存」で、保存先のフォルダー（NASも可）を選ぶと、そのフォルダーにそのまま入ります（新しいフォルダーは作りません）。':'このブラウザではフォルダーを選べないので、ダウンロードのフォルダーに保存します（パソコンの Chrome か Edge ならフォルダーを選べます）。'}</div>
     <div style="display:flex;gap:6px;margin-bottom:8px"><button type="button" class="btn pc-all">全部選ぶ</button><button type="button" class="btn pc-none">全部外す</button></div>
-    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${_woPhN(j,p,i,ph)}${p.tag?'. '+esc(p.tag):''}</div></div>`).join('')}</div>
+    <div class="wo-ph pc-grid">${ph.map((p,i)=>`<div class="it pc-it${sel.has(i)?' on':''}" data-i="${i}"><img src="${p.d}" alt="" draggable="false"><span class="pc-ck">${sel.has(i)?'✓':''}</span><div class="pc-cap">${_woPhN(j,p,i,ph)}${p.tag?'. '+esc(p.tag):''}${_woPhIsSent(j,p)?'':' <span class="un">未転送</span>'}</div></div>`).join('')}</div>
     <div class="cf-btns" style="grid-template-columns:1fr;margin-top:10px"><button type="button" class="btn btn-primary pc-go"${sel.size?'':' disabled'}>${canDir?'📁 フォルダーを選んで保存':'⬇ ダウンロードで保存'}（${sel.size}枚）</button></div></div>`;
     ov.querySelector('.pc-x').onclick=()=>ov.remove();
     ov.querySelector('.pc-all').onclick=()=>{ ph.forEach((p,i)=>sel.add(i)); draw(); };
@@ -3975,8 +4009,10 @@ function _woPhSentMark(j,items){
   j.phSent={at:new Date().toISOString(),n:items.length,pids,by:(typeof CLOUD!=='undefined'&&CLOUD.user&&CLOUD.user.email)||''};
   woTouch(j,true); try{ woRenderList(); }catch(e){}
 }
-function _woPhSentRest(j){ if(!j||!j.phSent||WO_PHOTOS_FOR!==j.id) return -1; const s=new Set(j.phSent.pids||[]); return WO_PHOTOS.filter(p=>!p.pid||!s.has(p.pid)).length; }
-function _woPhSentHtml(j){ if(!j||!j.phSent||!j.phSent.at) return '';
+function _woPhIsSent(j,p){ return !!(j&&j.phSent&&Array.isArray(j.phSent.pids)&&p&&p.pid&&j.phSent.pids.includes(p.pid)); }
+function _woPhSentRest(j){ if(!j||WO_PHOTOS_FOR!==j.id) return -1; return WO_PHOTOS.filter(p=>!_woPhIsSent(j,p)).length; }
+function _woPhSentHtml(j){ if(!j) return '';
+  if(!j.phSent||!j.phSent.at){ const n=_woPhSentRest(j); return n>0?`<div class="wo-phsent more">📁 <b class="rest">まだ転送していない写真 ${n}枚</b></div>`:''; }
   const d=new Date(j.phSent.at), when=`${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, rest=_woPhSentRest(j);
   return `<div class="wo-phsent${rest>0?' more':''}">📁 <b>写真転送完了</b>　${when}（${j.phSent.n||(j.phSent.pids||[]).length}枚）${rest>0?`　<b class="rest">まだ転送していない写真 ${rest}枚</b>`:''}</div>`; }
 // 12/8：見積り伝票（未作成・途中・作成済み・AJ投函済み）。まだ何も選んでいない車は「未作成」
@@ -4076,8 +4112,6 @@ function _woDropInit(){
     if(pdf.length) await woFileAdd({files:pdf,value:''});
   });
 }
-let _woPhT=null;
-function woPhotoTag(i,v){ const j=_woCurJob(); if(!j||!WO_PHOTOS[i]) return; WO_PHOTOS[i].tag=v; clearTimeout(_woPhT); _woPhT=setTimeout(()=>{ woPhotosPut(j.id,WO_PHOTOS); _woPrepShare().catch(()=>{}); const p=WO_PHOTOS[i]; if(p&&p.pid&&_woCloudOk()){ const {fs}=CLOUD.fb; fs.setDoc(fs.doc(CLOUD.db,'photos',_woPhKey(j.id,p.pid)),{tag:p.tag||''},{merge:true}).catch(()=>{}); } },600); }
 function woStaffAdd(){
   const ea=document.getElementById('wo-staff-a'), el=document.getElementById('wo-staff-new'); const n=(el.value||'').trim(); const a=((ea&&ea.value)||n).trim().slice(0,1); if(!n){ toast('名前を入れてください'); return; }
   const L=woStaffList(); if(L.some(x=>x.a===a)){ toast(`「${a}」のアイコンはすでに使われています`); return; }
@@ -4787,7 +4821,7 @@ function _mView(){
     anchor.after(g);
     if(false){   // 11/17：上の2つのボタンはやめた（下の4つと重なるため）
       const st=WO_PH_STG.find(x=>x.k===_woPhSel(j)), qa=document.createElement('div'); qa.className='m-qa';
-      qa.innerHTML=`<button type="button" class="qa-cam" onclick="woCamOpen()">📷 写真を撮る<small>${esc(st?st.n+'に入ります':'')}</small></button>`
+      qa.innerHTML=`<button type="button" class="qa-cam" onclick="woCamOpen()">📷 写真を撮る<small>工程を選んで撮影</small></button>`
         +(nx?`<button type="button" class="qa-ok" onclick="mDone(null,'${j.id}')">✅ ${esc(_mShort(j,nx))} 完了<small>押すと確認が出ます</small></button>`
             :`<button type="button" class="qa-out" onclick="woArchive(true)">🚗 納車済にする<small>全工程完了</small></button>`);
       g.before(qa);
@@ -5503,13 +5537,13 @@ function _woRenderDetail(box){
   const n=woNext(j);
   const _phTop=window.innerWidth<900;   // スマホ・タブレットは、写真をいちばん上の方に出す（撮りやすいように）
   const _phS=_woPhState(j);
-  const _phHtml=`<div class="wo-sec ph-need" data-sec="photo" style="flex-wrap:wrap"><span class="bar"></span><span style="white-space:nowrap">📷 写真（工程ごと）</span><span class="ph-badge" id="wo-ph-badge"></span> <span id="wo-ph-n" class="wo-chip" style="--sc:var(--surface3);color:var(--text)"></span><span style="font-weight:500;letter-spacing:0">（${_woCloudOk()?'チームで共有':'この端末のみ'}・作業指示書に載ります・画面にドラッグでも追加できます）</span><button type="button" class="wo-camq${_phS==='完了'||_phS==='不要'?' done':''}" onclick="woCamOpen()"><span class="cq-i">📷</span><span class="cq-t"><b class="cq-stg">写真を撮る</b><small>カメラが開きます（続けて撮れます）</small></span><span class="cq-a">▶</span></button></div>
+  const _phHtml=`<div class="wo-sec ph-need" data-sec="photo" style="flex-wrap:wrap"><span class="bar"></span><span style="white-space:nowrap">📷 写真（工程ごと）</span><span class="ph-badge" id="wo-ph-badge"></span> <span id="wo-ph-n" class="wo-chip" style="--sc:var(--surface3);color:var(--text)"></span><span style="font-weight:500;letter-spacing:0">（${_woCloudOk()?'チームで共有':'この端末のみ'}・作業指示書に載ります・画面にドラッグでも追加できます）</span><button type="button" class="wo-camq${_phS==='完了'||_phS==='不要'?' done':''}" onclick="woCamOpen()"><span class="cq-i">📷</span><span class="cq-t"><b class="cq-stg">写真を撮る</b><small>工程を選ぶと、カメラが開きます（続けて撮れます）</small></span><span class="cq-a">▶</span></button></div>
   <div class="wo-ph-stg" id="wo-ph-stg"></div><div class="wo-ph-guide" id="wo-ph-guide"></div>
   <div class="check-group wo-phst" style="margin-top:8px"><span class="sg-note" style="margin:0 6px 0 0;align-self:center">作業前写真：</span><button type="button" class="selbtn wo-st-no${_phS==='未完'?' on':''}" onclick="woPhSt('未完')">未完</button><button type="button" class="selbtn wo-st-ok${_phS==='完了'?' on':''}" onclick="woPhSt('完了')">完了</button><button type="button" class="selbtn${_phS==='不要'?' on':''}" onclick="woPhSt('不要')">不要</button></div>
   <div class="ph-btns wo-phb" style="margin-top:8px">
-    <button type="button" class="btn ph-add ph-cam" onclick="woCamOpen()"><span class="cq-i">📷</span><span class="cq-t"><b class="cq-stg">写真を撮る</b><small>カメラが開きます（続けて撮れます）</small></span><span class="cq-a">▶</span></button>
+    <button type="button" class="btn ph-add ph-cam" onclick="woCamOpen()"><span class="cq-i">📷</span><span class="cq-t"><b class="cq-stg">写真を撮る</b><small>工程を選ぶと、カメラが開きます（続けて撮れます）</small></span><span class="cq-a">▶</span></button>
     <label class="btn ph-add">🖼 写真から選ぶ<input type="file" accept="image/*" multiple style="display:none" onchange="woPhotoAdd(this)"></label>
-    <label class="btn ph-add">📸 カメラアプリで撮る<input type="file" accept="image/*" capture="environment" style="display:none" id="wo-cam-native" onchange="woPhotoAdd(this)"></label>
+    <button type="button" class="btn ph-add" onclick="woCamNative()">📸 カメラアプリで撮る</button><input type="file" accept="image/*" capture="environment" style="display:none" id="wo-cam-native" onchange="woPhotoAdd(this)">
     <button type="button" class="btn btn-line" onclick="woPhotoShare()">💬 LINEで送る</button>
     <button type="button" class="btn" onclick="woEstPhotos()">🧾 見積りツールの写真</button>
     <button type="button" class="btn ph-pc" onclick="woPhotoSavePC()" title="写真の一覧で Ctrl・Shift を押しながらクリックすると、保存する写真を選べます">💾 PCに保存（まとめて）</button>
@@ -5667,7 +5701,7 @@ function woPhotoView(i){
   if(!WO_PHOTOS.length) return; let k=Math.max(0,Math.min(i,WO_PHOTOS.length-1));
   document.getElementById('wo-pv')?.remove();
   const ov=document.createElement('div'); ov.id='wo-pv'; ov.className='wo-pv';
-  ov.innerHTML=`<div class="pv-stage"><img alt="" draggable="false"></div><div class="pv-cap"></div><button type="button" class="pv-x" aria-label="閉じる">✕</button><button type="button" class="pv-nav pv-l" aria-label="前の写真">‹</button><button type="button" class="pv-nav pv-r" aria-label="次の写真">›</button>
+  ov.innerHTML=`<div class="pv-stage"><img alt="" draggable="false"></div><div class="pv-cap"></div><button type="button" class="pv-x" aria-label="閉じる">✕</button><button type="button" class="pv-nav pv-l" aria-label="前の写真">‹</button><button type="button" class="pv-nav pv-r" aria-label="次の写真">›</button><button type="button" class="pv-fav"></button>
     <div class="pv-zm"><button type="button" class="pv-zo" aria-label="小さく">－</button><span class="pv-zv">100%</span><button type="button" class="pv-zi" aria-label="大きく">＋</button></div>`;
   const stage=ov.querySelector('.pv-stage'), img=ov.querySelector('img'), cap=ov.querySelector('.pv-cap'), zv=ov.querySelector('.pv-zv');
   let sc=1, tx=0, ty=0; const MAX=5;
@@ -5676,7 +5710,10 @@ function woPhotoView(i){
   // (cx,cy)：画面のその点を中心に拡大・縮小する
   const zoomAt=(ns,cx,cy)=>{ ns=Math.max(1,Math.min(MAX,ns)); const r=stage.getBoundingClientRect(); const ox=cx-r.left-r.width/2, oy=cy-r.top-r.height/2; tx=ox-(ox-tx)*ns/sc; ty=oy-(oy-ty)*ns/sc; sc=ns; apply(); };
   const reset=()=>{ sc=1; tx=0; ty=0; img.style.transition=''; apply(); };
-  const show=()=>{ const p=WO_PHOTOS[k]; if(!p){ close(); return; } reset(); img.src=p.d; cap.textContent=`${_woPhN(_woCurJob(),p,k)}番（${k+1}／${WO_PHOTOS.length}）${p.tag?'　'+p.tag:''}`; ov.querySelector('.pv-l').style.visibility=k>0?'':'hidden'; ov.querySelector('.pv-r').style.visibility=k<WO_PHOTOS.length-1?'':'hidden'; };
+  const fav=ov.querySelector('.pv-fav');   // 12/23：☆は写真を開いたときだけ出す
+  const favPaint=()=>{ const j=_woCurJob(), p=WO_PHOTOS[k], on=!!(j&&p&&p.pid&&j.phCover===p.pid); fav.classList.toggle('on',on); fav.textContent=on?'★ お気に入り':'☆ お気に入り'; fav.title=on?'もう一度押すと外します':'この写真をお気に入り（車の表紙）にする'; };
+  fav.onclick=e=>{ e.stopPropagation(); woPhCover(k); favPaint(); };
+  const show=()=>{ const p=WO_PHOTOS[k]; if(!p){ close(); return; } reset(); favPaint(); img.src=p.d; cap.textContent=`${_woPhN(_woCurJob(),p,k)}番（${k+1}／${WO_PHOTOS.length}）${p.tag?'　'+p.tag:''}`; ov.querySelector('.pv-l').style.visibility=k>0?'':'hidden'; ov.querySelector('.pv-r').style.visibility=k<WO_PHOTOS.length-1?'':'hidden'; };
   const go=d=>{ const n=k+d; if(n<0||n>=WO_PHOTOS.length) return; k=n; show(); };
   const key=e=>{ if(e.key==='Escape') close(); else if(e.key==='ArrowLeft') go(-1); else if(e.key==='ArrowRight') go(1); else if(e.key==='+'||e.key===';') zoomAt(sc*1.5,innerWidth/2,innerHeight/2); else if(e.key==='-') zoomAt(sc/1.5,innerWidth/2,innerHeight/2); };
   const close=()=>{ ov.remove(); document.removeEventListener('keydown',key); };
@@ -5717,8 +5754,8 @@ function woPhotoView(i){
 //  1枚：そのまま JPEG。選んだ写真が2枚以上で、その中の1枚をドラッグ：12/2 から ZIP にせず、フォルダーを選んで1枚ずつ保存
 const WO_PH_DRAG=!!(window.matchMedia&&matchMedia('(pointer:fine)').matches)&&/Chrome|Edg/.test(navigator.userAgent);
 function _woDataBytes(d){ const b=atob(String(d).split(',')[1]||''); const u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
-// 写真のファイル名の頭：登録番号の数字（例：神戸342ま0556 → 0556、6785 → 6785）。番号がなければ車種
-function _woPhNo(j){ const m=String(j.plate||'').normalize('NFKC').match(/(\d[\d・.\-‐ー ]*)$/); const d=m?m[1].replace(/\D/g,''):''; return d||_woFileName(j.car||_woTitle(j))||'写真'; }
+// 写真のファイル名の頭：登録番号の数字（例：神戸342ま0556 → 0556、6785 → 6785）。12/23：4桁にそろえる（66 → 0066）。番号がなければ車種
+function _woPhNo(j){ const m=String(j.plate||'').normalize('NFKC').match(/(\d[\d・.\-‐ー ]*)$/); const d=m?m[1].replace(/\D/g,''):''; return d?d.padStart(4,'0'):_woFileName(j.car||_woTitle(j))||'写真'; }
 function _woFileBase(j){ return String([j.car,j.plate].filter(Boolean).join('_')||'写真').normalize('NFKC').replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,40); }
 const _WO_CRC=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
 function _woCrc(u){ let c=0xFFFFFFFF; for(let i=0;i<u.length;i++) c=_WO_CRC[(c^u[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
@@ -5756,8 +5793,8 @@ function _woPhDrag(ev,i){
 // 12/17：☆を押した写真を表紙にする（チームで共有）。選んだ表紙の★をもう一度押すと、番号のいちばん小さい写真（1枚目）に戻す
 function woPhCover(i){
   const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!p.pid) return;
-  if(j.phCover===p.pid){ delete j.phCover; toast('表紙を1枚目の写真に戻しました'); }
-  else { j.phCover=p.pid; toast('⭐ この写真を表紙にしました'); }
+  if(j.phCover===p.pid){ delete j.phCover; toast('お気に入りを外しました（表紙は1枚目の写真に戻ります）'); }
+  else { j.phCover=p.pid; toast('⭐ お気に入りにしました（車の表紙の写真になります）'); }
   woTouch(j,true); woRenderPhotos();
 }
 // 12/17：工程ごとの写真の並び＝番号（phNo）の小さい順（どの端末でも同じ並び）。[写真, WO_PHOTOS の何番目] の一覧
@@ -5878,7 +5915,8 @@ function woRenderPhotos(){
   const g=document.getElementById('wo-ph'); if(!g) return;
   try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id) _woPhNumber(jn,WO_PHOTOS); }catch(e){}
   try{ const jn=_woCurJob(); if(jn&&WO_PHOTOS_FOR===jn.id){ _woThumbSync(jn,WO_PHOTOS); _woHeadPhPaint(); } }catch(e){}
-  const _j=_woCurJob(); const _cv=_woPhFirst(_j,WO_PHOTOS); const one=(p,i)=>`<div class="it${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}" data-i="${i}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})"><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除">✕</button><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><button type="button" class="cv${p===_cv?' on':''}" onclick="event.stopPropagation();woPhCover(${i})" aria-label="表紙にする" title="${p===_cv?'今の表紙（もう一度押すと、1枚目に戻す）':'この写真を表紙にする'}">${p===_cv?'★':'☆'}</button><input value="${esc(p.tag||'')}" placeholder="${_woPhN(_j,p,i)}. メモ" oninput="woPhotoTag(${i},this.value)"></div>`;
+  const _j=_woCurJob(); const one=(p,i)=>{ const snt=_woPhIsSent(_j,p), fav=!!(_j&&_j.phCover&&_j.phCover===p.pid);
+    return `<div class="it ${snt?'snt':'uns'}${WOPS.jid===_woCurJob()?.id&&WOPS.sel.has(p.pid)?' pc-on':''}" data-i="${i}"><img src="${p.d}" alt="" style="cursor:zoom-in" draggable="${WO_PH_DRAG?'true':'false'}" ondragstart="_woPhDrag(event,${i})" onclick="if(!_woPhSelClick(event,${i}))woPhotoView(${i})">${fav?'<span class="ph-fav" title="お気に入り（表紙）">★</span>':''}<div class="ph-st">${snt?'✓ 転送済み':'未転送'}</div>${p.tag?`<div class="ph-tg" title="${esc(p.tag)}">${esc(p.tag)}</div>`:''}<div class="ph-ft"><b>${_woPhN(_j,p,i)}</b><button type="button" class="mv" onclick="event.stopPropagation();woPhMove(${i})" aria-label="ほかの工程へ移す" title="ほかの工程へ移す">⇄</button><button type="button" class="x" onclick="event.stopPropagation();woPhotoDel(${i},'${esc(p.pid||'')}')" aria-label="削除" title="削除">✕</button></div></div>`; };
   g.innerHTML=WO_PHOTOS.length?WO_PH_STG.map(x=>{ const L=_woPhStgList(_j,x.k); return L.length?`<div class="wo-ph-gh" data-k="${x.k}" style="--sc:${x.c}">${x.n}<b>${L.length}枚</b></div>${L.map(([p,i])=>one(p,i)).join('')}`:''; }).join(''):'<div class="sg-note">写真はありません</div>';
   try{ _woPhStgPaint(); }catch(e){}
   { const sb=document.getElementById('wo-ph-sent'); if(sb) sb.innerHTML=_woPhSentHtml(_j); }
