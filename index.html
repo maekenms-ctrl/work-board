@@ -627,6 +627,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .wo-pv .pv-fav.on{background:#f9ab00;border-color:#f9ab00;color:#111;}
 /* 12/23：カメラの前に、どの工程の写真かを選ぶ */
 .ph-ask .cf-box{max-width:440px;width:100%;max-height:92vh;overflow-y:auto;}
+.ph-ask .nat{display:flex;gap:10px;align-items:center;margin-top:12px;padding:10px 12px;border:1px dashed var(--border);border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;}
+.ph-ask .nat input{width:24px;height:24px;flex:none;accent-color:var(--accent);} .ph-ask .nat small{display:block;font-size:11.5px;font-weight:500;color:var(--muted);line-height:1.4;margin-top:2px;}
+/* 12/23：ブレ対策（撮っている間の合図・ブレたときの撮り直し） */
+.wo-cam-hold{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);z-index:6;background:rgba(0,0,0,.72);color:#fff;font-size:20px;font-weight:900;border-radius:16px;padding:14px 20px;white-space:nowrap;pointer-events:none;display:none;}
+.wo-cam.busy .wo-cam-hold{display:block;} .wo-cam.busy .wo-cam-sh{opacity:.45;}
+.wo-blur{position:fixed;inset:0;z-index:20010;background:rgba(0,0,0,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));color:#fff;text-align:center;}
+.wo-blur img{max-width:100%;min-height:0;flex:0 1 auto;max-height:58vh;object-fit:contain;border-radius:10px;border:4px solid #34d399;} .wo-blur.bad img{border-color:#ff5c5c;}
+.wo-blur b{font-size:20px;font-weight:900;} .wo-blur.bad b{color:#ff8a8a;} .wo-blur p{margin:0;font-size:13.5px;line-height:1.5;}
+.wo-blur .bs{display:flex;gap:10px;width:100%;max-width:440px;} .wo-blur .bs button{flex:1;min-height:56px;border-radius:12px;border:1px solid #555;background:#2a2e36;color:#fff;font-size:16px;font-weight:900;font-family:inherit;cursor:pointer;touch-action:manipulation;}
+.wo-blur .bs .go{background:var(--accent);border-color:var(--accent);color:#111;}
 .ph-ask h3{font-size:18px;font-weight:900;margin:0 0 2px;} .ph-ask .car{font-size:13px;color:var(--muted);margin-bottom:12px;}
 .ph-ask .ls{display:grid;gap:8px;}
 .ph-ask .k{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;border-radius:12px;border:2px solid var(--border);border-left:12px solid var(--sc);background:var(--surface2);color:var(--text);font-family:inherit;text-align:left;cursor:pointer;touch-action:manipulation;}
@@ -3858,7 +3868,7 @@ function arkCamCtl(box,video,stream){
   const ro=window.ResizeObserver?new ResizeObserver(lay):null; if(ro) ro.observe(box);
   video.addEventListener('loadedmetadata',lay); video.addEventListener('resize',lay); window.addEventListener('resize',lay);
   lay(); setTimeout(lay,400);
-  return {
+  return { hasT,
     // 撮るとき：canvas に今の画面を描く（画面だけ拡大しているときは中央を切り取る）
     draw(c){ const vw=video.videoWidth, vh=video.videoHeight; const z=C.dig?C.z:1; const sw=Math.round(vw/z), sh=Math.round(vh/z);
       c.width=sw; c.height=sh; c.getContext('2d').drawImage(video,Math.round((vw-sw)/2),Math.round((vh-sh)/2),sw,sh,0,0,sw,sh); return c; },
@@ -3870,28 +3880,73 @@ const WOCAM={stream:null,n:0,jid:null};
 // ARK（作業ボード＋通知）の中で開いているとき、上の段（作業ボード・ARK通知・🔔）を隠して画面いっぱいにする
 function _woFull(on){ try{ if(window.parent!==window) window.parent.postMessage({ark:'full',on:!!on},location.origin); }catch(e){} }
 // 12/23：カメラの前に「どの工程の写真か」を選んでもらう（今の工程に印）。選んだら go() でカメラを開く
-function _woPhAsk(go){
+function _woPhAsk(go,noNat){
   const j=_woCurJob(); if(!j) return; document.querySelector('.ph-ask')?.remove();
   const now=_woPhNow(j), L=_woPhList(j), c=WO_PHOTOS_FOR===j.id&&WOPH.loaded===j.id?_woPhCounts(j):null;
   const ov=document.createElement('div'); ov.className='cf-ov ph-ask'; ov.style.zIndex=9600;
   ov.innerHTML=`<div class="cf-box"><h3>📷 どの工程の写真を撮りますか？</h3><div class="car">${esc([j.car,j.plate].filter(Boolean).join(' ')||_woTitle(j))}</div>
     <div class="ls">${L.map(x=>`<button type="button" class="k${x.k===now?' now':''}" data-k="${x.k}" style="--sc:${x.c}"><span><b>${esc(x.n)}${x.k===now?'<span class="nw">👉 今ここ</span>':''}</b>${_woPhHint(j,x.k)?`<small>${esc(_woPhHint(j,x.k))}</small>`:''}</span>${c?`<i>${c[x.k]||0}枚</i>`:''}</button>`).join('')}</div>
+    ${!noNat&&matchMedia('(pointer:coarse)').matches?`<label class="nat"><input type="checkbox"${_woCamNat()?' checked':''}><span>この端末は、スマホのカメラアプリで撮る<small>写真がブレる・暗い端末におすすめ（手ぶれ補正が効きます）。この端末だけの設定です</small></span></label>`:''}
     <div class="cf-btns" style="grid-template-columns:1fr;margin-top:12px"><button type="button" class="btn ph-ask-x">やめる</button></div></div>`;
+  { const n=ov.querySelector('.nat input'); if(n) n.onchange=()=>{ try{ if(n.checked) localStorage.setItem('wo-cam-nat','1'); else localStorage.removeItem('wo-cam-nat'); }catch(e){} }; }
   ov.querySelector('.ph-ask-x').onclick=()=>ov.remove(); ov.addEventListener('click',e=>{ if(e.target===ov) ov.remove(); });
   ov.querySelectorAll('.k').forEach(b=>b.onclick=()=>{ ov.remove(); if((_woCurJob()||{}).id!==j.id) return; woPhPick(b.dataset.k); go(); });
   document.body.appendChild(ov);
 }
-function woCamOpen(){ _woPhAsk(_woCamStart); }
-function woCamNative(){ _woPhAsk(()=>{ const n=document.getElementById('wo-cam-native'); if(n) n.click(); }); }
+function _woCamNat(){ try{ return localStorage.getItem('wo-cam-nat')==='1'; }catch(e){ return false; } }
+function _woNatClick(){ const n=document.getElementById('wo-cam-native'); if(n) n.click(); }
+function woCamOpen(){ _woPhAsk(()=>{ if(_woCamNat()) _woNatClick(); else _woCamStart(); }); }
+function woCamNative(){ _woPhAsk(_woNatClick,true); }
+// ── 12/23：ブレ対策 ──
+//  ・アプリのカメラは動画の1コマを写真にするので、暗い所ではブレやすい（スマホ本体の手ぶれ補正が効かない）
+//  ・シャッターを押したら最大0.9秒のあいだ続けて何コマか撮り、いちばんブレていない1枚だけを残す。1コマ目からきれいならすぐ終わる
+//  ・それでもブレていたら、入れる前に「撮り直す」を出す
+//  _woBlur：ブレの大きさ（0〜1）。もう一度ぼかしたときに変わらないほど、もとからブレている。縦・横のうちブレている方の値
+//  実際の写真で測った値：ブレて使えない写真 0.42〜0.44／ブレていない写真 0.23 以下
+const WO_BLUR_OK=0.27, WO_BLUR_NG=0.38;
+let _WO_BLC=null;
+function _woBlur(src){
+  const w0=src.width, h0=src.height, k=Math.min(1,800/Math.max(w0,h0)), w=Math.round(w0*k), h=Math.round(h0*k); if(w<40||h<40) return 0;
+  const c=_WO_BLC||(_WO_BLC=document.createElement('canvas')); c.width=w; c.height=h; const x=c.getContext('2d',{willReadFrequently:true}); x.imageSmoothingQuality='medium'; x.drawImage(src,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data, g=new Float32Array(w*h); for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=d[j]*.299+d[j+1]*.587+d[j+2]*.114;
+  const one=(lines,len,at,st)=>{ let sd=0, sv=0;   // 1本ずつ：9画素の平均でぼかした列と、となりとの差を比べる（3本に1本だけ見て速くする）
+    for(let l=1;l<lines;l+=3){ const o=at(l); let sum=0; for(let i=0;i<9;i++) sum+=g[o+i*st];
+      for(let i=5;i<len-4;i++){ const add=g[o+(i+4)*st]-g[o+(i-5)*st]; sum+=add; const df=Math.abs(g[o+i*st]-g[o+(i-1)*st]), db=Math.abs(add)/9; sd+=df; if(df>db) sv+=df-db; } }
+    return sd>0?(sd-sv)/sd:0; };
+  return Math.max(one(h,w,l=>l*w,1),one(w,h,l=>l,w));
+}
+// 続けて撮って、いちばんブレていない1枚を返す
+async function _woBurst(ctl,v){
+  let best=ctl.draw(document.createElement('canvas')), bs=_woBlur(best), cur=document.createElement('canvas'); const t0=performance.now();
+  for(let n=1;n<10&&bs>WO_BLUR_OK&&performance.now()-t0<900;n++){
+    await new Promise(r=>{ let f=false; const go=()=>{ if(!f){ f=true; r(); } }; if(v.requestVideoFrameCallback) v.requestVideoFrameCallback(go); setTimeout(go,v.requestVideoFrameCallback?150:60); });
+    if(!v.videoWidth) break; ctl.draw(cur); const s=_woBlur(cur); if(s<bs){ const t=best; best=cur; cur=t; bs=s; } }
+  return {c:best,s:bs};
+}
+// 撮った写真を見せて、次にすることを選んでもらう。btns＝[[名前,すること,目立たせる]]
+function _woShotAsk(src,bad,title,text,btns){
+  document.querySelector('.wo-blur')?.remove(); const o=document.createElement('div'); o.className='wo-blur'+(bad?' bad':'');
+  o.innerHTML=`<img alt="撮った写真"><b>${esc(title)}</b><p>${esc(text)}</p><div class="bs">${btns.map((b,i)=>`<button type="button" data-i="${i}"${b[2]?' class="go"':''}>${esc(b[0])}</button>`).join('')}</div>`;
+  o.querySelector('img').src=src; o.querySelectorAll('button').forEach(b=>b.onclick=()=>{ o.remove(); btns[+b.dataset.i][1](); }); document.body.appendChild(o);
+}
+// スマホのカメラアプリで撮ったあと：ブレていないか見て、撮り直す・もう1枚・終わる
+async function woNatShot(input){
+  const j=_woCurJob(), f=(input.files||[])[0]; input.value=''; if(!j||!f) return;
+  f._pid=_woPid(); f._stg=_woPhSel(j); let s=0, src='';
+  try{ const c=await _fileToCanvas(f,1100); s=_woBlur(c); src=c.toDataURL('image/jpeg',0.6); }catch(e){}
+  const n=await _woPhotoAddFiles(j,[f]); if(!n||!src) return; const bad=s>=WO_BLUR_NG, same=()=>(_woCurJob()||{}).id===j.id;
+  _woShotAsk(src,bad,bad?'⚠️ 写真がブレています':'✅ 撮れました',bad?'両手で持って、ひじを体につけて撮ると止まりやすいです':`「${_woPhStgName(f._stg)}」に入れました`,
+    bad?[['このまま使う',()=>{}],['撮り直す',()=>{ if(!same()) return; woPhotoDel(null,f._pid); _woNatClick(); },1]]:[['終わる',()=>{}],['もう1枚撮る',()=>{ if(same()) _woNatClick(); },1]]);
+}
 async function _woCamStart(){
   const j=_woCurJob(); if(!j) return;
   const have=(await woPhotosGet(j.id)).length; if(have>=WO_PHOTO_MAX){ toast(`写真は最大${WO_PHOTO_MAX}枚までです`); return; }
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){ const n=document.getElementById('wo-cam-native'); if(n) n.click(); return; }
-  let st; try{ st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}); }
+  let st; try{ st=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440},frameRate:{ideal:30}},audio:false}); }   // 30コマ/秒：1コマの時間が短いほどブレにくい
   catch(e){ toast('カメラを使えませんでした（カメラの許可を確認してください）。「📸 カメラアプリで撮る」でも撮れます',7000); return; }
   WOCAM.stream=st; WOCAM.n=have; WOCAM.jid=j.id; const stg=_woPhSel(j);
   const ov=document.createElement('div'); ov.id='wo-cam'; ov.className='wo-cam';
-  ov.innerHTML=`<div class="wo-cam-v"><video playsinline autoplay muted></video></div><div class="wo-cam-fl"></div>
+  ov.innerHTML=`<div class="wo-cam-v"><video playsinline autoplay muted></video></div><div class="wo-cam-fl"></div><div class="wo-cam-hold">📸 動かさないで！</div>
     <div class="wo-cam-top"><span class="wo-cam-n"></span><span class="wo-cam-car">${esc(_woTitle(j))}</span><span class="wo-cam-stg">📁 ${esc(_woPhStgName(stg))}</span></div>
     <div class="wo-cam-th"></div>
     <div class="wo-cam-bar"><button type="button" class="wo-cam-undo" disabled>↩ 1枚消す</button><button type="button" class="wo-cam-sh" aria-label="シャッター"></button><button type="button" class="wo-cam-ok">完了</button></div>`;
@@ -3902,11 +3957,7 @@ async function _woCamStart(){
   const shots=[];   // この撮影で撮った写真（「1枚消す」で新しい順に消す）
   const cnt=()=>{ ov.querySelector('.wo-cam-n').textContent=`${WOCAM.n}／${WO_PHOTO_MAX}枚`; ov.querySelector('.wo-cam-undo').disabled=!shots.length; };
   cnt();
-  ov.querySelector('.wo-cam-sh').onclick=()=>{
-    if(WOCAM.n>=WO_PHOTO_MAX){ toast(`写真は最大${WO_PHOTO_MAX}枚までです`); return; }
-    if(!v.videoWidth){ toast('カメラの準備中です'); return; }
-    const c=ctl.draw(document.createElement('canvas'));
-    const fl=ov.querySelector('.wo-cam-fl'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+  const keep=c=>{   // 選んだ1枚を写真に入れる
     WOCAM.n++; cnt();
     const th=document.createElement('img'); th.src=c.toDataURL('image/jpeg',0.4); ov.querySelector('.wo-cam-th').appendChild(th);
     const pid=_woPid();
@@ -3914,11 +3965,25 @@ async function _woCamStart(){
     shots.push({pid,th,done}); cnt();
     if(WOCAM.n>=WO_PHOTO_MAX) toast(`${WO_PHOTO_MAX}枚になりました。「完了」を押してください`,5000);
   };
+  let busy=false;
+  ov.querySelector('.wo-cam-sh').onclick=async()=>{
+    if(busy) return;
+    if(WOCAM.n>=WO_PHOTO_MAX){ toast(`写真は最大${WO_PHOTO_MAX}枚までです`); return; }
+    if(!v.videoWidth){ toast('カメラの準備中です'); return; }
+    busy=true; ov.classList.add('busy'); let x=null;
+    try{ await new Promise(r=>setTimeout(r,30)); x=await _woBurst(ctl,v); }   // 先に「動かさないで」を画面に出す
+    catch(e){ console.warn('撮影',e); try{ x={c:ctl.draw(document.createElement('canvas')),s:0}; }catch(_){} }
+    finally{ busy=false; ov.classList.remove('busy'); }
+    if(!x||!ov.isConnected) return;
+    const fl=ov.querySelector('.wo-cam-fl'); fl.classList.remove('on'); void fl.offsetWidth; fl.classList.add('on');
+    if(x.s>=WO_BLUR_NG) _woShotAsk(x.c.toDataURL('image/jpeg',0.7),true,'⚠️ 写真がブレています',`両手で持って、ひじを体につけて撮ると止まりやすいです。${ctl.hasT?'暗いときは「🔦 ライト」を点けてください。':''}何度もブレる端末は、工程を選ぶ画面で「カメラアプリで撮る」に切り替えてください`,[['このまま使う',()=>keep(x.c)],['撮り直す',()=>{},1]]);
+    else keep(x.c);
+  };
   // 1枚消す：いちばん新しい1枚を消す（取り込みが終わってから、写真の削除と同じ方法で消す）
   ov.querySelector('.wo-cam-undo').onclick=()=>{ const x=shots.pop(); if(!x) return; x.th.remove(); WOCAM.n--; cnt();
     x.done.then(()=>_WO_PHQ).then(()=>{ if(_woCurJob()&&_woCurJob().id===WOCAM.jid) woPhotoDel(null,x.pid); }); };
   const close=()=>{ ctl.off(); try{ st.getTracks().forEach(t=>t.stop()); }catch(e){} WOCAM.stream=null; ov.remove(); _woFull(false); };
-  ov.querySelector('.wo-cam-ok').onclick=()=>{ const n=WOCAM.n-have; close(); _WO_PHQ.then(()=>{ if(n>0) toast(`写真を${n}枚追加しました${_woCloudOk()?'（チームで共有）':''}`); }); };
+  ov.querySelector('.wo-cam-ok').onclick=()=>{ if(busy) return; const n=WOCAM.n-have; close(); _WO_PHQ.then(()=>{ if(n>0) toast(`写真を${n}枚追加しました${_woCloudOk()?'（チームで共有）':''}`); }); };
 }
 // 写真の削除：写真の目印（pid）で消す。取り込み中・共有の送信中でも、消した写真が戻ってこないように「消した印」を7日間覚える
 const WOPH_DEL=(()=>{ try{ const o=JSON.parse(localStorage.getItem('wo-ph-del')||'{}'), lim=Date.now()-7*864e5; for(const k in o) if(o[k]<lim) delete o[k]; return o; }catch(e){ return {}; } })();
@@ -5543,7 +5608,7 @@ function _woRenderDetail(box){
   <div class="ph-btns wo-phb" style="margin-top:8px">
     <button type="button" class="btn ph-add ph-cam" onclick="woCamOpen()"><span class="cq-i">📷</span><span class="cq-t"><b class="cq-stg">写真を撮る</b><small>工程を選ぶと、カメラが開きます（続けて撮れます）</small></span><span class="cq-a">▶</span></button>
     <label class="btn ph-add">🖼 写真から選ぶ<input type="file" accept="image/*" multiple style="display:none" onchange="woPhotoAdd(this)"></label>
-    <button type="button" class="btn ph-add" onclick="woCamNative()">📸 カメラアプリで撮る</button><input type="file" accept="image/*" capture="environment" style="display:none" id="wo-cam-native" onchange="woPhotoAdd(this)">
+    <button type="button" class="btn ph-add" onclick="woCamNative()">📸 カメラアプリで撮る</button><input type="file" accept="image/*" capture="environment" style="display:none" id="wo-cam-native" onchange="woNatShot(this)">
     <button type="button" class="btn btn-line" onclick="woPhotoShare()">💬 LINEで送る</button>
     <button type="button" class="btn" onclick="woEstPhotos()">🧾 見積りツールの写真</button>
     <button type="button" class="btn ph-pc" onclick="woPhotoSavePC()" title="写真の一覧で Ctrl・Shift を押しながらクリックすると、保存する写真を選べます">💾 PCに保存（まとめて）</button>
