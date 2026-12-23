@@ -3480,6 +3480,7 @@ function _woBillSum(j){ const L=(j.parts||[]).filter(p=>p.status!=='不要'&&!p.
   return b===L.length?'<b class="wo-bill ok">請求 全部済</b>':`<b class="wo-bill">請求 ${b}／${L.length}</b>${rest?`<small> まだ ¥${rest.toLocaleString()}</small>`:''}`; }
 // ── 12/8：部品伝票の PDF から部品を書き出す（PDF の文字を、この端末の中で読むだけ。どこにも送らない）──
 //  ・見出し（No・部品名・数量・単価・お届予定日）の位置から列を決め、1行ずつ 品番・部品名・数・単価・届く日 を拾う
+//  ・12/23：No の列がなく「品番」の列がある表（DIXCEL など、ネット注文の画面）は、その列に並ぶ字を品番として読み、「小計」「お届け先」の行で終わる。郵便番号・電話番号は品番にしない
 //  ・パソコンで作られた PDF だけ。写真やスキャンした PDF は字を読めないので、今までどおり手で入れる
 // 12/8：ホンダパーツの伝票の「お届予定日」を、うちに届く日に直す（帳票出力日・帳票出力時間を見る）
 //  ・出荷元が「狭山」：ホンダアクセスの引当て入荷表のとおり（月→金・火→土・水→月・木→月・金→火・土→木）。15:30 を過ぎた注文は次の日の注文
@@ -3498,7 +3499,7 @@ function _woSlipEta(eta,src,pr){
 async function _woSlipParse(blob){
   const lib=await _woPdfLib();
   const doc=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),cMapUrl:WO_PDFJS+'../cmaps/',cMapPacked:true,standardFontDataUrl:WO_PDFJS+'../standard_fonts/'}).promise;
-  const out=[]; let pr=null; const PN=/^(?=.*\d)[0-9A-Z]{3,6}(?:-[0-9A-Z]{2,6}){1,3}$/, PN2=/^(?=.*\d)(?=.*[A-Z])[0-9A-Z]{8,15}$/, NUM=/^[\d,]+$/, DT=/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/;
+  const out=[]; let pr=null; const PN=/^(?=.*\d)[0-9A-Z]{3,6}(?:-[0-9A-Z]{2,6}){1,3}$/, PN2=/^(?=.*\d)(?=.*[A-Z])[0-9A-Z]{8,15}$/, NUM=/^[¥\\]?[\d,]*\d円?$/, QTY=/^(\d{1,3})(?:\([^)]*\)|個|本|枚|SET|PC|PCS|セット)?$/i, TEL=/^(?:\d{3}-\d{4}|0\d{1,3}-\d{2,4}-\d{3,4})$/, yen=t=>+t.replace(/[^\d]/g,''), DT=/^(\d{2,4})\/(\d{1,2})\/(\d{1,2})$/;
   for(let pn=1;pn<=Math.min(doc.numPages,20);pn++){
     const pg=await doc.getPage(pn), tc=await pg.getTextContent();
     const it=tc.items.map(i=>({s:String(i.str||'').normalize('NFKC').trim(),x:i.transform[4],y:i.transform[5],w:i.width||0})).filter(i=>i.s);
@@ -3506,25 +3507,33 @@ async function _woSlipParse(blob){
     const lab=(re,vre)=>{ const L=it.find(i=>re.test(i.s)); if(!L) return ''; const v=it.filter(i=>vre.test(i.s)&&Math.abs(i.y-L.y)<4&&i.x>L.x).sort((a,b)=>a.x-b.x)[0]; return v?v.s:''; };
     if(!pr){ const d=lab(/帳票出力日/,DT), m=d.match(DT); if(m) pr={d:(m[1].length===2?'20'+m[1]:m[1])+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'),t:lab(/帳票出力時間|帳票出力時刻/,/^\d{1,2}:\d{2}(:\d{2})?$/)}; }
     const hSrc=hd(/^出荷元$/);
-    const hName=hd(/部品名|品名|品目|名称/), hQty=it.filter(i=>/^(数量|数|個数)$/.test(i.s)).sort((a,b)=>a.x-b.x)[0]||null, hPrice=hd(/小売単価/)||hd(/^(?!.*(仕切|卸|正味|原価|仕入|NET)).*(単価|定価)/), hCost=hd(/仕入|仕切|卸|正味|原価|NET/i), hEta=hd(/お届予定日|納期|入荷予定|お届/), hNo=hd(/^(No|NO|№|番号)$/);
+    const hName=hd(/部品名|品名|品目|名称/), hQty=it.filter(i=>/^(数量|数|個数)(\(.*\))?$/.test(i.s)).sort((a,b)=>a.x-b.x)[0]||null, hPrice=hd(/小売単価/)||hd(/^(?!.*(仕切|卸|正味|原価|仕入|NET)).*(単価|定価)/), hCost=hd(/仕入|仕切|卸|正味|原価|NET/i), hEta=hd(/お届予定日|納期|入荷予定|お届/), hNo=hd(/^(No|NO|№|番号)$/);
     const hY=Math.max(...[hName,hQty,hPrice,hEta].filter(Boolean).map(h=>h.y),-1e9), top=hY>-1e9?hY-4:1e9;
     const body=it.filter(i=>i.y<top);
     // 行の目印：No の列の数字。なければ品番
     let anc=hNo?body.filter(i=>/^\d{1,3}$/.test(i.s)&&Math.abs(i.x-hNo.x)<14):[];
-    if(anc.length<1){ const pns=body.filter(i=>PN.test(i.s)); anc=(pns.length?pns:body.filter(i=>PN2.test(i.s))); }
+    let bot=-1e9, byCol=false;
+    if(anc.length<1){   // 「品番」の列：見出しの下に左をそろえて並ぶ、数字の入った英数字
+      const hPno=it.filter(i=>/^(品番|部品番号|商品番号|商品コード|型番)$/.test(i.s)&&Math.abs(i.y-hY)<4)[0];
+      if(hPno){ const col=body.filter(i=>Math.abs(i.x-hPno.x)<12&&/^(?=.*\d)[0-9A-Z][0-9A-Z.\/-]{3,24}$/i.test(i.s)&&!NUM.test(i.s)&&!DT.test(i.s)).sort((a,b)=>b.y-a.y);
+        if(col.length){ const e=body.filter(i=>i.y<col[0].y-3&&/^(小計|合計|総合計|送料|消費税|お届け?先|配送先|備考)/.test(i.s)).sort((a,b)=>b.y-a.y)[0]; if(e) bot=e.y+3; anc=col.filter(i=>i.y>bot); byCol=anc.length>0; } }
+    }
+    if(anc.length<1){ const pns=body.filter(i=>PN.test(i.s)&&!TEL.test(i.s)); anc=(pns.length?pns:body.filter(i=>PN2.test(i.s))); }
     anc=anc.slice().sort((a,b)=>b.y-a.y); if(!anc.length) continue;
     const gaps=anc.slice(1).map((a,k)=>anc[k].y-a.y).sort((a,b)=>a-b), pitch=gaps.length?gaps[Math.floor(gaps.length/2)]:24;
     anc.forEach((a,k)=>{
       const hi=k?(anc[k-1].y+a.y)/2:a.y+pitch/2, lo=k<anc.length-1?(a.y+anc[k+1].y)/2:a.y-pitch/2;
-      const row=body.filter(i=>i.y<=hi&&i.y>lo);
-      const pnos=row.filter(i=>PN.test(i.s)), pnos2=row.filter(i=>PN2.test(i.s)), pno=(pnos[0]||pnos2[0]||{}).s||'';
+      const row=body.filter(i=>i.y<=hi&&i.y>lo&&i.y>bot);
+      const pnos=row.filter(i=>PN.test(i.s)), pnos2=row.filter(i=>PN2.test(i.s)), pno=byCol?a.s:(pnos[0]||pnos2[0]||{}).s||'';
       const isTxt=i=>!NUM.test(i.s)&&!DT.test(i.s)&&!PN.test(i.s)&&!PN2.test(i.s);
-      let nameIt=hName?row.filter(i=>isTxt(i)&&Math.abs(i.x-hName.x)<70&&(!hQty||i.x<hQty.x)):[];
+      let nameIt=hName?row.filter(i=>isTxt(i)&&Math.abs(i.x-hName.x)<70&&(!hQty||i.x<hQty.x)&&(!byCol||(i!==a&&(a.x<hName.x||i.x<a.x-2)))):[];
       if(!nameIt.length){ const px=Math.max(...[...pnos,...pnos2].map(i=>i.x+i.w),0); nameIt=row.filter(i=>isTxt(i)&&i.x>=px).sort((a,b)=>a.x-b.x).slice(0,1); }
       const name=nameIt.sort((a,b)=>b.y-a.y||a.x-b.x).map(i=>i.s).join(' ').trim();
       const near=(h,f)=>h?row.filter(f).sort((a,b)=>Math.abs(a.x+a.w/2-h.x-15)-Math.abs(b.x+b.w/2-h.x-15))[0]:null;
-      const q=near(hQty,i=>/^\d{1,3}$/.test(i.s)&&(!hQty||Math.abs(i.x-hQty.x)<30));
-      const prs=hPrice?row.filter(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-(hPrice.x+hPrice.w))<30).sort((a,b)=>b.y-a.y):[];
+      const q=near(hQty,i=>QTY.test(i.s)&&(!hQty||Math.abs(i.x-hQty.x)<(byCol?60:30)));
+      let prs=hPrice?row.filter(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-(hPrice.x+hPrice.w))<30).sort((a,b)=>b.y-a.y):[];
+      if(byCol&&hPrice&&!prs.length){   // 見出しは左・数字は右にそろえた表：となりの見出しまでの間にある数字
+        const nx=Math.min(...it.filter(i=>Math.abs(i.y-hPrice.y)<4&&i.x>hPrice.x+hPrice.w).map(i=>i.x),1e9); prs=row.filter(i=>NUM.test(i.s)&&i.x>hPrice.x-6&&i.x+i.w/2<nx); }
       // 12/9：原価。小売単価と同じ列に上下で並ぶとき（ホンダの注文書：上＝小売単価・下＝仕入れ単価）は、下の数を原価にする
       const stack=hCost&&hPrice&&Math.abs((hCost.x+hCost.w)-(hPrice.x+hPrice.w))<30;
       let cos=hCost?row.filter(i=>NUM.test(i.s)&&Math.abs(i.x+i.w-(hCost.x+hCost.w))<30).sort((a,b)=>b.y-a.y):[];
@@ -3533,7 +3542,7 @@ async function _woSlipParse(blob){
       let eta=''; if(dt){ const m=dt.s.match(DT); const y=m[1].length===2?'20'+m[1]:m[1]; eta=y+'-'+String(+m[2]).padStart(2,'0')+'-'+String(+m[3]).padStart(2,'0'); }
       if(!name&&!pno) return;
       const src=hSrc?row.filter(i=>isTxt(i)&&Math.abs(i.x-hSrc.x)<60).map(i=>i.s).join(''):'';
-      out.push({pno,name:name.slice(0,60),qty:q?+q.s:1,price:prs.length?+prs[0].s.replace(/,/g,''):0,cost:cos.length?+cos[0].s.replace(/,/g,''):0,eta,src});
+      out.push({pno,name:name.slice(0,60),qty:q?+q.s.match(QTY)[1]:1,price:prs.length?yen(prs[0].s):0,cost:cos.length?yen(cos[0].s):0,eta,src});
     });
   }
   out.forEach(p=>{ p.eta0=p.eta; p.eta=_woSlipEta(p.eta,p.src,pr); });
