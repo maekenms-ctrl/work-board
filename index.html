@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="bad5e659fe">
+<meta name="ark-ver" content="9c6fd9ecf4">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -2061,7 +2061,7 @@ function woAimOpen(){
 }
 const WO_SUP_URL={'HONDAパーツ':'https://biz.honda.co.jp/ipo10/','ヤナセ':'https://www.yanase-autosystems.co.jp/'};   // 11/14：発注元の目印ボタンに付けるリンク（🔗で別タブ）
 const WO_TYPE_COLOR={'鈑金':'#ffb020','鈑金塗装':'#e4ff1a','塗装':'#FF2BD6','ボカシ':'#93c5fd','磨き':'#f7b6c8','取替':'#00E5FF','脱着':'#ff5c5c','付属品脱着':'#d4a373','調整':'#a78bfa','エイミング':'#34d399','その他':'#e5e7eb'};
-const WO_PHOTO_MAX=50;   // 11/16：工程ごとに撮るので15→30枚／12/14：30枚では足りないので50枚（ドライブには全部写す）
+const WO_PHOTO_MAX=100;   // 11/16：工程ごとに撮るので15→30枚／12/14：30枚では足りないので50枚／12/27：100枚（ドライブには全部写す）
 // ── 11/16：写真を工程ごとに分ける（作業前・鈑金中・鈑金完成・塗装中・最終完成）──
 //  ・写真ごとの工程は作業指示の phStg（{写真のpid: 工程}）に覚える（photos の項目は増やさない：Firestore のルールに合わせるため）
 //  ・今の工程から「撮る番」を決めて案内する（_woPhNow）。押して別の工程に入れることもできる（woPhPick）
