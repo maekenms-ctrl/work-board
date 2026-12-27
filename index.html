@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta name="ark-ver" content="9c6fd9ecf4">
+<meta name="ark-ver" content="eeb93d7f62">
 <meta charset="utf-8">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
@@ -4057,8 +4057,8 @@ function woPhotoSavePC(){
 }
 async function _woPhotoSaveGo(j,items,ov){
   if(!items.length) return;
-  const car=_woPhNo(j);   // 12/2：写真の名前は「番号_連番」だけ（例：6785_09.jpg）
-  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(_woPhN(j,x.p,x.i)).padStart(2,'0')+'.'+ext; };
+  const car=_woPhNo(j);   // 12/2：写真の名前は「番号_連番」だけ（例：6785_009.jpg。12/27：100枚まで入るので連番は3桁）
+  const name=x=>{ const ext=/^data:image\/png/.test(x.p.d)?'png':'jpg'; return car+'_'+String(_woPhN(j,x.p,x.i)).padStart(3,'0')+'.'+ext; };
   const blob=async p=>(await fetch(p.d)).blob();
   if(window.showDirectoryPicker){
     let dir; try{ dir=await window.showDirectoryPicker({id:'ark-photos',mode:'readwrite',startIn:'pictures'}); }catch(e){ if(e&&e.name==='AbortError') return; toast('フォルダーを開けませんでした：'+(e&&e.message||e),6000); return; }
@@ -5848,7 +5848,7 @@ function _woPhDrag(ev,i){
   try{
     if(WO_PHMV.on){ ev.preventDefault(); return; }   // 12/17b：長押しの並べ替え中は、フォルダーへ出さない
     const j=_woCurJob(), p=WO_PHOTOS[i]; if(!j||!p||!ev.dataTransfer) return;
-    const base=_woPhNo(j), nm=k=>`${base}_${String(_woPhN(j,WO_PHOTOS[k],k)).padStart(2,'0')}.jpg`;
+    const base=_woPhNo(j), nm=k=>`${base}_${String(_woPhN(j,WO_PHOTOS[k],k)).padStart(3,'0')}.jpg`;
     const sel=WOPS.jid===j.id?WO_PHOTOS.map((x,k)=>({x,k})).filter(o=>WOPS.sel.has(o.x.pid)):[];
     let blob,name,mime;
     if(sel.length>1&&sel.some(o=>o.x===p)){
@@ -6148,7 +6148,7 @@ async function _woPrepShare(){
   for(let i=0;i<WO_PHOTOS.length;i++){
     const p=WO_PHOTOS[i];
     const im=await new Promise((res,rej)=>{ const x=new Image(); x.onload=()=>res(x); x.onerror=rej; x.src=p.d; }).catch(()=>null);
-    const name=`${(j.plate||'photo').replace(/[\\/:*?"<>|\s]/g,'')}_${String(_woPhN(j,p,i)).padStart(2,'0')}.jpg`;
+    const name=`${(j.plate||'photo').replace(/[\\/:*?"<>|\s]/g,'')}_${String(_woPhN(j,p,i)).padStart(3,'0')}.jpg`;
     if(!im){ files.push(_woDataFile(p.d,name)); continue; }
     const c=document.createElement('canvas'); c.width=im.naturalWidth; c.height=im.naturalHeight; const x=c.getContext('2d'); x.drawImage(im,0,0);
     const label=`${j.plate||''} ${_woPhN(j,p,i)}. 【${_woPhStgName(_woPhStgOf(j,p))}】${p.tag||''}`.trim(); const fsz=Math.max(18,Math.round(Math.min(c.width,c.height)*0.045)); const pad=fsz*0.45;
@@ -6162,7 +6162,7 @@ async function _woPrepShare(){
 async function woPhotoShare(){
   const j=_woCurJob(); if(!j) return;
   if(!WO_PHOTOS.length){ toast('送る写真がありません。先に撮影するか、写真を選んでください'); return; }
-  const files=(WO_SHARE.key===_woShareKey(j)&&WO_SHARE.files)||WO_PHOTOS.map((p,i)=>_woDataFile(p.d,`photo_${String(_woPhN(j,p,i)).padStart(2,'0')}.jpg`));
+  const files=(WO_SHARE.key===_woShareKey(j)&&WO_SHARE.files)||WO_PHOTOS.map((p,i)=>_woDataFile(p.d,`photo_${String(_woPhN(j,p,i)).padStart(3,'0')}.jpg`));
   if(navigator.share&&navigator.canShare&&navigator.canShare({files})){
     try{ await navigator.share({files}); return; }catch(e){ if(e&&e.name==='AbortError') return; }
   }
